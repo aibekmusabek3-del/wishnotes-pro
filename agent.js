@@ -8,8 +8,10 @@ function agentSavedTotalKzt(state) {
 
 function agentCollectUnbought(state) {
   const rates = state.settings.ratesToKzt || DEFAULT_RATES_TO_KZT;
+  const vaultOn = state.settings.enableVault !== false;
   const out = [];
   for (const list of state.lists) {
+    if (vaultOn && list.archived) continue;
     const type = state.types.find((t) => t.id === list.typeId) || { id: '', name: 'Другое', color: '#94a3b8' };
     for (const item of list.items) {
       if (item.status === 'bought') continue;
@@ -21,8 +23,10 @@ function agentCollectUnbought(state) {
 }
 
 function agentFindSeriesPairs(state) {
+  const vaultOn = state.settings.enableVault !== false;
   const map = {};
   for (const list of state.lists) {
+    if (vaultOn && list.archived) continue;
     for (const item of list.items) {
       const s = (item.series || '').trim();
       if (!s) continue;
@@ -36,11 +40,13 @@ function agentFindSeriesPairs(state) {
 
 function agentCheckLimits(state) {
   const rates = state.settings.ratesToKzt || DEFAULT_RATES_TO_KZT;
+  const vaultOn = state.settings.enableVault !== false;
   const results = [];
   for (const t of state.types) {
     const lim = Number(t.limitKzt) || 0;
     let spent = 0;
     for (const l of state.lists) {
+      if (vaultOn && l.archived) continue;
       if (l.typeId !== t.id) continue;
       for (const it of l.items) {
         if (it.status === 'bought') continue;
@@ -367,6 +373,24 @@ function buildLocalAgentReply(state, rawQuery) {
 }
 
 /* Опциональный живой чат через Gemini API (только если пользователь сам введёт свой ключ) */
+const GEMINI_MODEL = 'gemini-helium';
+
+function extractGeminiText(data) {
+  const parts = data?.candidates?.[0]?.content?.parts || [];
+  return parts
+    .filter((p) => p && typeof p.text === 'string' && !p.thought)
+    .map((p) => p.text)
+    .join('')
+    .trim();
+}
+
+function describeGeminiHttpError(status) {
+  if (status === 400 || status === 403) return `ключ не подходит или нет доступа (${status})`;
+  if (status === 404) return `модель недоступна (${status})`;
+  if (status === 429) return `превышен бесплатный лимит (${status}), подожди минуту`;
+  return `ошибка сервера (${status})`;
+}
+
 async function askGeminiWithContext(state, userText) {
   const key = (state.settings.geminiApiKey || '').trim();
   if (!key) return null;
@@ -376,16 +400,16 @@ async function askGeminiWithContext(state, userText) {
   }));
   const listNames = (state.lists || []).map((l) => `${l.id}:${l.title}`).join(', ');
   const sys = `Ты — встроенный компактный помощник приложения "Banto". Отвечай кратко по-русски. Если пользователь присылает товар, ссылку или просит создать карточку товара — отвечай кратко, предлагая заполненные поля. Доступные списки: ${listNames}. Некупленные товары: ${JSON.stringify(items)}. Отложено: ${Math.round(agentSavedTotalKzt(state))} KZT.`;
-  const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`, {
+  const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(key)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: `${sys}\n\nВопрос: ${userText}` }] }]
     })
   });
-  if (!resp.ok) throw new Error('Gemini API error ' + resp.status);
+  if (!resp.ok) throw new Error(describeGeminiHttpError(resp.status));
   const data = await resp.json();
-  const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const txt = extractGeminiText(data);
   if (!txt) return null;
   const isDraft = /https?:\/\//i.test(userText || '') || /карточк|добавь|создай/i.test(userText || '');
   const actions = isDraft ? [{ label: 'Открыть готовую карточку', action: 'open_item_draft', draft: parseDraftItemFromText(userText, state) }] : [];

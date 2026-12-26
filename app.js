@@ -412,7 +412,9 @@ function renderAllItems() {
   const rates = state.settings.ratesToKzt || DEFAULT_RATES_TO_KZT;
   const flat = [];
 
+  const vaultOn = state.settings.enableVault !== false;
   for (const list of state.lists) {
+    if (vaultOn && list.archived) continue;
     const type = getType(list.typeId);
     for (const item of list.items) {
       if (statusF !== 'all' && item.status !== statusF) continue;
@@ -459,7 +461,10 @@ function renderBudget() {
   const unbought = agentCollectUnbought(state);
   const totalKzt = unbought.reduce((s, x) => s + x.kzt, 0);
   const savedKzt = agentSavedTotalKzt(state);
-  const boughtKzt = state.lists.reduce((s, l) => s + l.items.filter((i) => i.status === 'bought').reduce((a, i) => a + toBaseKzt(i.price, i.currency || '₸', rates), 0), 0);
+  const vaultOn = state.settings.enableVault !== false;
+  const boughtKzt = state.lists
+    .filter((l) => !vaultOn || !l.archived)
+    .reduce((s, l) => s + l.items.filter((i) => i.status === 'bought').reduce((a, i) => a + toBaseKzt(i.price, i.currency || '₸', rates), 0), 0);
   const pct = totalKzt > 0 ? Math.min(100, Math.round((savedKzt / totalKzt) * 100)) : 100;
 
   $('#budget-fx-label').textContent = 'Накопления и лимиты по категориям';
@@ -594,8 +599,8 @@ async function runAgentQuery(query, displayLabel = null, showUserBubble = true) 
     try {
       showToast('Агент думает…');
       reply = await askGeminiWithContext(state, query);
-    } catch {
-      showToast('Gemini недоступен — ответил локально');
+    } catch (err) {
+      showToast(`Gemini: ${err?.message || 'недоступен'} — ответил локально`);
     }
   }
   if (!reply) reply = buildLocalAgentReply(state, query);
@@ -1203,7 +1208,7 @@ function openSettingsModal() {
       <div class="field">
         <label>Акцентный цвет</label>
         <div class="accent-swatches">
-          ${ACCENTS.map((a) => `<button class="swatch ${(s.accent||'#f5b82e')===a.hex?'active':''}" data-acc="${a.hex}" title="${a.name}" style="background:${a.grad}"></button>`).join('')}
+          ${ACCENTS.map((a) => `<button class="swatch ${(s.accent||'#8ab4f8')===a.hex?'active':''}" data-acc="${a.hex}" title="${a.name}" style="background:${a.grad}"></button>`).join('')}
         </div>
       </div>
       <div class="field">
@@ -1247,6 +1252,7 @@ function openSettingsModal() {
         <div class="field">
           <label>Gemini API Key (опционально · хранится только на телефоне)</label>
           <input id="set-gemini-key" type="password" value="${esc(s.geminiApiKey || '')}" placeholder="Пусто = работает быстрый локальный Агент" />
+          <div class="budget-sub" style="margin-top:4px">Бесплатный ключ: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">aistudio.google.com/apikey</a></div>
         </div>
       </div>
       <div class="menu-list">
@@ -1306,14 +1312,14 @@ function openSettingsModal() {
       id: 'custom_' + Date.now().toString(36),
       name: 'Моя тема',
       bg: getComputedStyle($('.aurora-bg')).backgroundImage,
-      accent: s.accent || '#f5b82e',
+      accent: s.accent || '#8ab4f8',
       blurPx: Number(s.blurPx ?? 22),
       glassAlpha: Number(s.glassAlpha ?? 0.065),
       cardTemplate: s.cardTemplate || 'glass'
     };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' }));
-    a.download = 'wishnotes-theme-custom.json'; a.click();
+    a.download = 'banto-theme-custom.json'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1500);
     showToast('Пак темы скачан');
   });
@@ -1365,7 +1371,14 @@ function openSettingsModal() {
     s.photoPreset = e.target.value; await persist(); showToast('Качество фото обновлено');
   });
   $('#set-open-collage').addEventListener('click', () => openCollageStudio({ title: 'Студия коллажей' }));
+  let keySaveTimer = null;
+  $('#set-gemini-key').addEventListener('input', (e) => {
+    s.geminiApiKey = e.target.value.trim();
+    clearTimeout(keySaveTimer);
+    keySaveTimer = setTimeout(() => { persist(); }, 250);
+  });
   $('#set-gemini-key').addEventListener('change', async (e) => {
+    clearTimeout(keySaveTimer);
     s.geminiApiKey = e.target.value.trim(); await persist(); showToast(s.geminiApiKey ? 'Ключ сохранён локально' : 'Ключ очищен');
   });
   $('#set-types').addEventListener('click', openTypesManager);

@@ -92,22 +92,30 @@ async function analyzeScreenshotsWithGemini(files, state) {
   const parts = [{ text: prompt }];
   for (const f of files) {
     const base64 = f.dataUrl.split(',')[1] || '';
-    parts.push({ inline_data: { mime_type: f.mime || 'image/webp', data: base64 } });
+    parts.push({ inlineData: { mimeType: f.mime || 'image/webp', data: base64 } });
   }
 
   const resp = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(key)}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ role: 'user', parts }] })
     }
   );
-  if (!resp.ok) throw new Error(`Ошибка Gemini API (${resp.status}) — проверь ключ и интернет`);
+  if (!resp.ok) throw new Error(`Gemini API: ${describeGeminiHttpError(resp.status)}`);
   const data = await resp.json();
-  let txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  let txt = extractGeminiText(data);
   txt = txt.replace(/```json\s*/gi, '').replace(/```/g, '').trim();
-  const parsed = JSON.parse(txt);
+  const startBrace = txt.indexOf('{');
+  const endBrace = txt.lastIndexOf('}');
+  if (startBrace >= 0 && endBrace > startBrace) txt = txt.slice(startBrace, endBrace + 1);
+  let parsed;
+  try {
+    parsed = JSON.parse(txt);
+  } catch {
+    throw new Error('Gemini вернул нераспознаваемый ответ — попробуй ещё раз или вкладку «Из текста»');
+  }
 
   const items = Array.isArray(parsed.items) ? parsed.items.map((it) => ({
     title: String(it.title || 'Товар').trim(),

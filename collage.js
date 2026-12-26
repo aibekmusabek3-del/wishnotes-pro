@@ -545,7 +545,7 @@ async function openCollageStudio({ initialPhotos = [], onSave = null, title = '�
     if (!url) return showToast('Сначала добавь фото');
     const a = document.createElement('a');
     a.href = url;
-    a.download = `wishnotes-collage-${Date.now()}.png`;
+    a.download = `banto-collage-${Date.now()}.png`;
     a.click();
     showToast('Коллаж скачан (PNG)');
   };
