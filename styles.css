@@ -298,6 +298,41 @@ body[data-surface="ribs"] .aurora-bg::after {
 
 .hidden { display: none !important; }
 
+/* ===== Горизонтальная карусель разделов (как карточки, БЕЗ наложения!) ===== */
+.pager-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  z-index: 2;
+}
+.pager-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.pager-track.is-dragging {
+  transition: none !important;
+}
+.pager-track.no-anim {
+  transition: none !important;
+}
+.page-slide {
+  position: relative;
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.page-slide.agent-disabled {
+  display: none !important;
+}
+
 .view {
   position: absolute;
   inset: 0;
@@ -306,8 +341,8 @@ body[data-surface="ribs"] .aurora-bg::after {
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
-  transform: translate3d(28px, 0, 0);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.24s;
+  transform: translate3d(100%, 0, 0);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, visibility 0.28s;
   will-change: transform, opacity;
   z-index: 1;
 }
@@ -320,14 +355,10 @@ body[data-surface="ribs"] .aurora-bg::after {
   z-index: 3;
 }
 
-.view.exit-left { transform: translate3d(-34px, 0, 0); opacity: 0; }
-.view.exit-right { transform: translate3d(34px, 0, 0); opacity: 0; }
-.view.is-dragging { transition: none !important; will-change: transform, opacity; }
-
 .detail-view {
   z-index: 6;
-  background: rgba(7, 7, 15, 0.72);
-  backdrop-filter: blur(18px);
+  background: rgba(11, 13, 20, 0.96);
+  backdrop-filter: blur(22px);
 }
 .detail-view.active { z-index: 7; }
 
