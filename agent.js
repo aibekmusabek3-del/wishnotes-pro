@@ -1,4 +1,4 @@
-/* Банто — встроенный умный помощник (100% локально + опционально Gemini API) */
+/* Banto — встроенный умный помощник (100% локально + опционально Gemini API) */
 
 function agentSavedTotalKzt(state) {
   const sm = state.settings.savedMoney || {};
@@ -375,7 +375,7 @@ async function askGeminiWithContext(state, userText) {
     approxKzt: Math.round(x.kzt), type: x.type.name, priority: x.item.priority, status: x.item.status
   }));
   const listNames = (state.lists || []).map((l) => `${l.id}:${l.title}`).join(', ');
-  const sys = `Ты — встроенный компактный помощник приложения "Банто". Отвечай кратко по-русски. Если пользователь присылает товар, ссылку или просит создать карточку товара — отвечай кратко, предлагая заполненные поля. Доступные списки: ${listNames}. Некупленные товары: ${JSON.stringify(items)}. Отложено: ${Math.round(agentSavedTotalKzt(state))} KZT.`;
+  const sys = `Ты — встроенный компактный помощник приложения "Banto". Отвечай кратко по-русски. Если пользователь присылает товар, ссылку или просит создать карточку товара — отвечай кратко, предлагая заполненные поля. Доступные списки: ${listNames}. Некупленные товары: ${JSON.stringify(items)}. Отложено: ${Math.round(agentSavedTotalKzt(state))} KZT.`;
   const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
