@@ -1,7 +1,7 @@
 {
-  "name": "Хотелки Pro — умные заметки и бюджет",
-  "short_name": "Хотелки Pro",
-  "description": "Флагманское полупрозрачное PWA-приложение со встроенным помощником, курсами валют, лимитами и связками товаров",
+  "name": "Банто — заметки, коллажи и Steam",
+  "short_name": "Банто",
+  "description": "Полупрозрачное PWA-приложение со списками, студией коллажей, библиотекой игр Steam, темами и встроенным помощником",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -11,19 +11,19 @@
   "lang": "ru",
   "icons": [
     {
-      "src": "icon-192.png",
+      "src": "icon-192.png?v=2",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "icon-512.png",
+      "src": "icon-512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "icon.svg",
+      "src": "icon.svg?v=2",
       "sizes": "any",
       "type": "image/svg+xml"
     }
