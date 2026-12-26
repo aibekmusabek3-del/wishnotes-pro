@@ -115,6 +115,7 @@ function getDefaultState() {
       lowFx: false,
       theme: 'aurora',
       cardTemplate: 'glass',
+      bgSurface: 'smooth',
       accent: '#8ab4f8',
       blurPx: 20,
       glassAlpha: 0.055,
@@ -327,6 +328,7 @@ function normalizeImportedState(raw) {
   const s = { ...base, ...raw };
   s.settings = { ...base.settings, ...(raw.settings || {}) };
   if (typeof s.settings.enableAgent !== 'boolean') s.settings.enableAgent = true;
+  if (!s.settings.bgSurface) s.settings.bgSurface = 'smooth';
   if (!s.settings.bannerUserSet) s.settings.showBanner = false;
   if (typeof s.settings.showBanner !== 'boolean') s.settings.showBanner = false;
   s.settings.ratesToKzt = { ...DEFAULT_RATES_TO_KZT, ...(s.settings.ratesToKzt || {}) };
