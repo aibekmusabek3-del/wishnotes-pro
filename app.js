@@ -1236,6 +1236,7 @@ function openSettingsModal() {
       </div>
       <div class="budget-sub" style="margin-bottom:10px">Последний бэкап: <b>${lastBak}</b> · импорт совместим с обычными «Хотелками».</div>
       <div class="menu-list">
+        <button class="menu-item" id="set-import-notes"><span>Скрины заметок → карточки (AI / текст)</span><span>›</span></button>
         <button class="menu-item" id="set-export"><span>Экспорт базы (JSON + скрины)</span><span>↓</span></button>
         <button class="menu-item" id="set-share-bak"><span>Поделиться бэкапом (Telegram / Диск)</span><span>↗</span></button>
         <button class="menu-item" id="set-import"><span>Импорт из бэкапа (или «Хотелки»)</span><span>↑</span></button>
@@ -1339,6 +1340,7 @@ function openSettingsModal() {
   $('#set-clear-chat').addEventListener('click', async () => {
     state.chatHistory = []; await persist(); if (currentTab === 'agent') renderAgentFeed(); showToast('Чат очищен');
   });
+  $('#set-import-notes').addEventListener('click', () => openNotesImporterModal('shots'));
   $('#set-export').addEventListener('click', async () => {
     s.lastBackupAt = Date.now(); await persist(); downloadJsonBackup(state); showToast('Бэкап скачан');
   });
@@ -1421,7 +1423,13 @@ async function init() {
     } catch { showToast('Не удалось обновить курсы онлайн'); }
   });
 
-  $$('.q-chip').forEach((b) => b.addEventListener('click', () => runAgentQuery(b.dataset.q, b.textContent, true)));
+  $$('.q-chip').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.q === 'import_notes' && typeof openNotesImporterModal === 'function') {
+      openNotesImporterModal('shots');
+      return;
+    }
+    runAgentQuery(b.dataset.q, b.textContent, true);
+  }));
   $('#agent-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const val = $('#agent-input').value.trim(); if (!val) return;
