@@ -69,21 +69,21 @@ function formatDateShort(ts) {
   return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
 }
 
-function createPlaceholderSvg(label, bg = '#15182b', accent = '#f5b82e') {
+function createPlaceholderSvg(label, bg = '#121826', accent = '#8ab4f8') {
   const raw = String(label || 'Товар').trim();
-  const clipped = raw.length > 16 ? raw.slice(0, 15).trim() + '…' : raw;
+  const clipped = raw.length > 18 ? raw.slice(0, 17).trim() + '…' : raw;
   const safe = clipped.replace(/[<>&"]/g, '');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 280">
     <defs>
       <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#1b2040"/>
+        <stop offset="0%" stop-color="#192133"/>
         <stop offset="100%" stop-color="${bg}"/>
       </linearGradient>
     </defs>
-    <rect width="400" height="280" fill="url(#g)"/>
-    <rect x="20" y="20" width="360" height="240" rx="22" fill="none" stroke="${accent}" stroke-opacity="0.4" stroke-width="2.5" stroke-dasharray="10 8"/>
-    <text x="200" y="132" fill="${accent}" font-family="sans-serif" font-size="27" font-weight="700" text-anchor="middle">${safe}</text>
-    <text x="200" y="168" fill="#a4aad4" font-family="sans-serif" font-size="15" text-anchor="middle">Нажми, чтобы добавить скрин</text>
+    <rect width="600" height="280" fill="url(#g)"/>
+    <rect x="20" y="20" width="560" height="240" rx="22" fill="none" stroke="${accent}" stroke-opacity="0.34" stroke-width="2.5" stroke-dasharray="10 8"/>
+    <text x="300" y="134" fill="${accent}" font-family="sans-serif" font-size="30" font-weight="700" text-anchor="middle">${safe}</text>
+    <text x="300" y="172" fill="#94a3b8" font-family="sans-serif" font-size="17" text-anchor="middle">Нажми, чтобы добавить скрин</text>
   </svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
