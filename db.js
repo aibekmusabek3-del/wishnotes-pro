@@ -1,4 +1,4 @@
-/* Банто — IndexedDB + курсы валют + лимиты + Steam + совместимый импорт */
+/* Banto — IndexedDB + курсы валют + лимиты + Steam + совместимый импорт */
 const DB_NAME = 'wishnotes_pro_db_v1';
 const DB_VER = 1;
 const STORE_STATE = 'state';
@@ -123,6 +123,7 @@ function getDefaultState() {
       showBanner: false,
       bannerUserSet: false,
       enableAgent: true,
+      enableVault: true,
       lastBackupAt: null,
       geminiApiKey: ''
     },
@@ -328,6 +329,7 @@ function normalizeImportedState(raw) {
   const s = { ...base, ...raw };
   s.settings = { ...base.settings, ...(raw.settings || {}) };
   if (typeof s.settings.enableAgent !== 'boolean') s.settings.enableAgent = true;
+  if (typeof s.settings.enableVault !== 'boolean') s.settings.enableVault = true;
   if (!s.settings.bgSurface) s.settings.bgSurface = 'smooth';
   if (!s.settings.bannerUserSet) s.settings.showBanner = false;
   if (typeof s.settings.showBanner !== 'boolean') s.settings.showBanner = false;
