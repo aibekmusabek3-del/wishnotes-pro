@@ -1545,7 +1545,9 @@ async function init() {
     document.body.classList.toggle('tab-hidden', document.hidden);
   });
   handleIncomingShare();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').then((reg) => { reg.update().catch(() => {}); }).catch(() => {});
+  }
 }
 
 init();
