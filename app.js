@@ -84,9 +84,11 @@ function applyAppearance() {
   const agentEnabled = s.enableAgent !== false;
   const agentNavBtn = $('.nav-btn[data-tab="agent"]');
   if (agentNavBtn) agentNavBtn.classList.toggle('hidden', !agentEnabled);
+  $('#view-agent')?.classList.toggle('agent-disabled', !agentEnabled);
   const banner = $('#home-assistant-banner');
   if (banner && (!agentEnabled || s.showBanner !== true)) banner.classList.add('hidden');
-  if (!agentEnabled && currentTab === 'agent') switchTab('home');
+  if (!agentEnabled && currentTab === 'agent') switchTab('home', true);
+  else if (typeof syncPagerPosition === 'function') syncPagerPosition(true);
 
   if (!custom || !custom.accent) {
     const acc = ACCENTS.find((a) => a.hex === s.accent) || ACCENTS[0];
@@ -445,8 +447,7 @@ function renderBudget() {
   const boughtKzt = state.lists.reduce((s, l) => s + l.items.filter((i) => i.status === 'bought').reduce((a, i) => a + toBaseKzt(i.price, i.currency || '₸', rates), 0), 0);
   const pct = totalKzt > 0 ? Math.min(100, Math.round((savedKzt / totalKzt) * 100)) : 100;
 
-  const fxTime = rates.updatedAt ? `обновлено ${formatDateShort(rates.updatedAt)}` : 'оффлайн-курсы';
-  $('#budget-fx-label').textContent = `1¥ = ${rates['¥']}₸ · 1$ = ${rates['$']}₸ · ${fxTime}`;
+  $('#budget-fx-label').textContent = 'Накопления и лимиты по категориям';
 
   const limits = agentCheckLimits(state);
   let html = `<div class="budget-hero">
@@ -500,7 +501,6 @@ function renderAgentFeed() {
     if (act.query) runAgentQuery(act.query, act.label, true);
     else if (act.action === 'open_saved') openSavedMoneyModal();
     else if (act.action === 'open_types') openTypesManager();
-    else if (act.action === 'open_fx') openFxModal();
     else if (act.action === 'open_item_draft') {
       const d = act.draft || {};
       let target = (state.lists || []).find((l) => l.id === d.listId) || state.lists[0];
@@ -603,59 +603,41 @@ function getViewEl(tab) {
   return $(`#view-${tab}`);
 }
 
-function switchTab(tab, forcedDir = null) {
-  if (tab === 'agent' && state.settings.enableAgent === false) tab = 'home';
+function syncPagerPosition(instant = false) {
+  const track = $('#pager-track');
+  if (!track) return;
   const tabs = getVisibleTabs();
-  const prevTab = currentTab;
-  const oldIdx = tabs.indexOf(prevTab);
-  const newIdx = tabs.indexOf(tab);
-  const dir = forcedDir !== null ? forcedDir : (newIdx >= oldIdx ? 1 : -1);
+  const idx = Math.max(0, tabs.indexOf(currentTab));
+  if (instant) track.classList.add('no-anim');
+  else track.classList.remove('no-anim');
+  track.style.transform = `translate3d(-${idx * 100}%, 0, 0)`;
+  if (instant) {
+    void track.offsetWidth;
+    track.classList.remove('no-anim');
+  }
+}
 
+function switchTab(tab, instant = false) {
+  if (tab === 'agent' && state.settings.enableAgent === false) tab = 'home';
   currentTab = tab;
   $$('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
 
-  tabs.forEach((t) => {
-    const el = getViewEl(t);
-    if (!el) return;
-    el.classList.remove('is-dragging', 'exit-left', 'exit-right');
-    el.style.transform = '';
-    el.style.opacity = '';
-    el.style.transition = '';
-  });
-
-  const nextEl = getViewEl(tab);
-  const prevEl = prevTab && prevTab !== tab ? getViewEl(prevTab) : null;
-
-  if (prevEl && nextEl) {
-    // Prepare incoming off-side slightly without flashing, then smoothly glide on next frame
-    nextEl.style.transition = 'none';
-    nextEl.style.transform = `translate3d(${dir * 38}px, 0, 0)`;
-    nextEl.style.opacity = '0';
-    nextEl.classList.add('active');
-    void nextEl.offsetWidth;
-    nextEl.style.transition = '';
-    nextEl.style.transform = '';
-    nextEl.style.opacity = '';
-
-    prevEl.classList.remove('active');
-    prevEl.classList.add(dir > 0 ? 'exit-left' : 'exit-right');
-    setTimeout(() => prevEl.classList.remove('exit-left', 'exit-right'), 300);
-  } else {
-    $$('.view:not(.detail-view)').forEach((v) => v.classList.toggle('active', v.id === `view-${tab}`));
-  }
-
+  // Pre-render target tab before sliding so the card arrives already filled (zero blink!)
   if (tab === 'home') renderHome();
   if (tab === 'items') renderAllItems();
   if (tab === 'steam' && typeof renderSteamView === 'function') renderSteamView();
   if (tab === 'agent') renderAgentFeed();
   if (tab === 'budget') renderBudget();
+
+  syncPagerPosition(instant === true);
 }
 
 function initSwipeNavigation() {
   const shell = $('#app');
-  if (!shell) return;
+  const track = $('#pager-track');
+  if (!shell || !track) return;
   let sx = 0, sy = 0, startTime = 0, active = false, mode = null; // mode: 'tab' | 'back'
-  let dx = 0, neighborEl = null, neighborDir = 0, curEl = null;
+  let dx = 0, curDetail = null;
 
   const isBlocked = (target) => {
     if (!$('#modal-backdrop').classList.contains('hidden')) return true;
@@ -671,108 +653,83 @@ function initSwipeNavigation() {
     startTime = Date.now();
     dx = 0;
     mode = null;
-    neighborEl = null;
     active = true;
     if (activeListId) {
-      curEl = $('#view-list-detail');
+      curDetail = $('#view-list-detail');
       if (sx < 44) mode = 'back';
       else active = false;
     } else {
-      curEl = getViewEl(currentTab);
+      curDetail = null;
     }
   }, { passive: true });
 
   shell.addEventListener('touchmove', (e) => {
-    if (!active || !curEl) return;
-    const tx = e.touches[0].clientX;
-    const ty = e.touches[0].clientY;
-    const curDx = tx - sx;
-    const curDy = ty - sy;
+    if (!active) return;
+    const curDx = e.touches[0].clientX - sx;
+    const curDy = e.touches[0].clientY - sy;
 
     if (!mode) {
-      if (Math.abs(curDy) > 14 && Math.abs(curDy) > Math.abs(curDx)) { active = false; return; }
-      if (Math.abs(curDx) > 14 && Math.abs(curDx) > Math.abs(curDy) * 1.35) mode = 'tab';
+      if (Math.abs(curDy) > 12 && Math.abs(curDy) > Math.abs(curDx)) { active = false; return; }
+      if (Math.abs(curDx) > 12 && Math.abs(curDx) > Math.abs(curDy) * 1.25) mode = 'tab';
       else return;
     }
 
     dx = curDx;
-    if (mode === 'back') {
+    if (mode === 'back' && curDetail) {
       if (dx < 0) dx = 0;
-      curEl.classList.add('is-dragging');
-      curEl.style.transform = `translate3d(${dx}px, 0, 0)`;
-      curEl.style.opacity = String(Math.max(0.4, 1 - dx / 480));
+      curDetail.style.transition = 'none';
+      curDetail.style.transform = `translate3d(${dx}px, 0, 0)`;
       return;
     }
 
+    // 1:1 native ViewPager carousel drag — pages sit side-by-side, ZERO overlap!
     const tabs = getVisibleTabs();
-    const idx = tabs.indexOf(currentTab);
-    const wantDir = dx < 0 ? 1 : -1;
-    const nextIdx = idx + wantDir;
-    const hasNeighbor = nextIdx >= 0 && nextIdx < tabs.length;
-
-    curEl.classList.add('is-dragging');
-    const effDx = hasNeighbor ? dx : dx * 0.24;
-    curEl.style.transform = `translate3d(${effDx}px, 0, 0)`;
-    curEl.style.opacity = String(hasNeighbor ? Math.max(0.58, 1 - Math.abs(dx) / 520) : 1);
-
-    const nextEl = hasNeighbor ? getViewEl(tabs[nextIdx]) : null;
-    if (neighborEl && neighborEl !== nextEl) {
-      neighborEl.classList.remove('is-dragging');
-      neighborEl.style.visibility = '';
-      neighborEl.style.transform = '';
-      neighborEl.style.opacity = '';
-    }
-    neighborEl = nextEl;
-    neighborDir = wantDir;
-    if (neighborEl) {
-      const w = shell.clientWidth || 412;
-      neighborEl.classList.add('is-dragging');
-      neighborEl.style.visibility = 'visible';
-      neighborEl.style.transform = `translate3d(${(wantDir * w * 0.42) + effDx * 0.42}px, 0, 0)`;
-      neighborEl.style.opacity = String(Math.min(1, Math.abs(dx) / 140));
-    }
+    const idx = Math.max(0, tabs.indexOf(currentTab));
+    const atStart = idx === 0 && dx > 0;
+    const atEnd = idx === tabs.length - 1 && dx < 0;
+    const effDx = (atStart || atEnd) ? dx * 0.22 : dx;
+    const w = $('#pager-viewport')?.clientWidth || shell.clientWidth || 412;
+    track.classList.add('is-dragging');
+    track.style.transform = `translate3d(${-idx * w + effDx}px, 0, 0)`;
   }, { passive: true });
 
   const finishSwipe = () => {
-    if (!active || !curEl) { active = false; return; }
+    if (!active) return;
     const elapsed = Math.max(1, Date.now() - startTime);
     const velocity = Math.abs(dx) / elapsed;
 
-    if (mode === 'back') {
-      curEl.classList.remove('is-dragging');
-      curEl.style.transform = '';
-      curEl.style.opacity = '';
+    if (mode === 'back' && curDetail) {
+      curDetail.style.transition = '';
+      curDetail.style.transform = '';
       if (dx > 72 || (dx > 40 && velocity > 0.35)) closeList();
       active = false;
+      mode = null;
+      curDetail = null;
       return;
     }
 
     if (mode === 'tab') {
+      track.classList.remove('is-dragging');
       const tabs = getVisibleTabs();
-      const idx = tabs.indexOf(currentTab);
-      const nextIdx = idx + neighborDir;
-      const shouldCommit = (Math.abs(dx) > 68 || (Math.abs(dx) > 36 && velocity > 0.32)) && nextIdx >= 0 && nextIdx < tabs.length;
-
-      if (neighborEl) {
-        neighborEl.classList.remove('is-dragging');
-        neighborEl.style.visibility = '';
-        neighborEl.style.transform = '';
-        neighborEl.style.opacity = '';
+      const idx = Math.max(0, tabs.indexOf(currentTab));
+      const w = $('#pager-viewport')?.clientWidth || shell.clientWidth || 412;
+      const threshold = Math.min(82, w * 0.22);
+      if ((dx < -threshold || (dx < -34 && velocity > 0.28)) && idx < tabs.length - 1) {
+        switchTab(tabs[idx + 1], false);
+      } else if ((dx > threshold || (dx > 34 && velocity > 0.28)) && idx > 0) {
+        switchTab(tabs[idx - 1], false);
+      } else {
+        syncPagerPosition(false);
       }
-      curEl.classList.remove('is-dragging');
-      curEl.style.transform = '';
-      curEl.style.opacity = '';
-
-      if (shouldCommit) switchTab(tabs[nextIdx], neighborDir);
     }
     active = false;
     mode = null;
-    neighborEl = null;
-    curEl = null;
+    curDetail = null;
   };
 
   shell.addEventListener('touchend', finishSwipe, { passive: true });
   shell.addEventListener('touchcancel', finishSwipe, { passive: true });
+  window.addEventListener('resize', () => syncPagerPosition(true));
 }
 
 function openList(listId) {
@@ -1221,8 +1178,7 @@ function openSettingsModal() {
         </div>
       </div>
       <div class="menu-list">
-        <button class="menu-item" id="set-fx"><span>Курсы валют и лимиты</span><span>›</span></button>
-        <button class="menu-item" id="set-types"><span>Типы, подтипы и лимиты</span><span>›</span></button>
+        <button class="menu-item" id="set-types"><span>Категории, подтипы и лимиты</span><span>›</span></button>
         <button class="menu-item ${agentEnabled ? '' : 'hidden'}" id="set-clear-chat"><span>Очистить историю чата Агента</span><span>×</span></button>
       </div>
     </div>
@@ -1335,7 +1291,6 @@ function openSettingsModal() {
   $('#set-gemini-key').addEventListener('change', async (e) => {
     s.geminiApiKey = e.target.value.trim(); await persist(); showToast(s.geminiApiKey ? 'Ключ сохранён локально' : 'Ключ очищен');
   });
-  $('#set-fx').addEventListener('click', openFxModal);
   $('#set-types').addEventListener('click', openTypesManager);
   $('#set-clear-chat').addEventListener('click', async () => {
     state.chatHistory = []; await persist(); if (currentTab === 'agent') renderAgentFeed(); showToast('Чат очищен');
@@ -1413,15 +1368,7 @@ async function init() {
   ['#filter-status', '#filter-store', '#filter-sort'].forEach((s) => $(s).addEventListener('change', renderAllItems));
   $('#btn-items-reset').addEventListener('click', () => { $('#filter-status').value = 'all'; $('#filter-store').value = 'all'; $('#filter-sort').value = 'newest'; renderAllItems(); showToast('Фильтры сброшены'); });
 
-  $('#btn-budget-fx').addEventListener('click', openFxModal);
   $('#btn-budget-goal').addEventListener('click', openSavedMoneyModal);
-  $('#btn-agent-refresh-fx').addEventListener('click', async () => {
-    try {
-      const live = await fetchLiveRatesToKzt(); state.settings.ratesToKzt = live; await persist();
-      showToast(`Курс обновлён: 1¥ = ${live['¥']}₸`);
-      runAgentQuery('summary', 'Обнови курсы и сводку', true);
-    } catch { showToast('Не удалось обновить курсы онлайн'); }
-  });
 
   $$('.q-chip').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.q === 'import_notes' && typeof openNotesImporterModal === 'function') {
@@ -1500,6 +1447,12 @@ async function init() {
   $('#lightbox').addEventListener('click', (e) => { if (e.target.id === 'lightbox') $('#lightbox').classList.add('hidden'); });
 
   renderAll();
+  // Pre-render all sibling slides once so the first swipe reveals populated pages immediately!
+  renderAllItems();
+  if (typeof renderSteamView === 'function') renderSteamView();
+  if (state.settings.enableAgent !== false) renderAgentFeed();
+  renderBudget();
+  syncPagerPosition(true);
   initSwipeNavigation();
   handleIncomingShare();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
