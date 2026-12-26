@@ -1,4 +1,4 @@
-/* Хотелки Pro — главный контроллер, полупрозрачный UI, Агент и обширные настройки */
+/* Банто — главный контроллер, полупрозрачный UI, свайпы, Steam, Агент и настройки */
 let state = null;
 let currentTab = 'home';
 let activeTypeId = 'all';
@@ -12,11 +12,11 @@ const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
 const ACCENTS = [
-  { hex: '#f5b82e', name: 'Янтарь', grad: 'linear-gradient(135deg, #ffd15c 0%, #f5a623 48%, #ff6b9a 100%)' },
-  { hex: '#60a5fa', name: 'Неон', grad: 'linear-gradient(135deg, #38bdf8 0%, #6366f1 100%)' },
-  { hex: '#a78bfa', name: 'Аметист', grad: 'linear-gradient(135deg, #c084fc 0%, #818cf8 100%)' },
-  { hex: '#34d399', name: 'Мята', grad: 'linear-gradient(135deg, #34d399 0%, #22d3ee 100%)' },
-  { hex: '#fb7185', name: 'Сакура', grad: 'linear-gradient(135deg, #fb7185 0%, #f59e0b 100%)' }
+  { hex: '#8ab4f8', name: 'Небо', grad: 'linear-gradient(135deg, #9ec5fe 0%, #7aa2f7 100%)' },
+  { hex: '#a5b4fc', name: 'Лаванда', grad: 'linear-gradient(135deg, #b8c2ff 0%, #8e96e8 100%)' },
+  { hex: '#6ee7b7', name: 'Шалфей', grad: 'linear-gradient(135deg, #86e6c3 0%, #52b89a 100%)' },
+  { hex: '#d4b886', name: 'Песок', grad: 'linear-gradient(135deg, #e0c89c 0%, #c4a46d 100%)' },
+  { hex: '#e5989b', name: 'Пудра', grad: 'linear-gradient(135deg, #eab0b2 0%, #cc7e84 100%)' }
 ];
 
 const PHOTO_PRESETS = {
@@ -84,7 +84,7 @@ function applyAppearance() {
   const agentNavBtn = $('.nav-btn[data-tab="agent"]');
   if (agentNavBtn) agentNavBtn.classList.toggle('hidden', !agentEnabled);
   const banner = $('#home-assistant-banner');
-  if (banner && (!agentEnabled || s.showBanner === false)) banner.classList.add('hidden');
+  if (banner && (!agentEnabled || s.showBanner !== true)) banner.classList.add('hidden');
   if (!agentEnabled && currentTab === 'agent') switchTab('home');
 
   if (!custom || !custom.accent) {
@@ -135,6 +135,7 @@ function renderAll() {
   applyAppearance();
   renderHome();
   if (currentTab === 'items') renderAllItems();
+  if (currentTab === 'steam' && typeof renderSteamView === 'function') renderSteamView();
   if (currentTab === 'budget') renderBudget();
   if (currentTab === 'agent' && state.settings.enableAgent !== false) renderAgentFeed();
   if (activeListId) renderListDetail();
@@ -192,11 +193,11 @@ function renderListCard(list) {
   const totalKzt = listTotalKzt(list, false);
   const photos = firstPhotosFromList(list, 2);
 
-  let thumb = `<div class="list-thumb"><span class="list-thumb-empty" style="color:${esc(t.color)}">✦</span></div>`;
+  const initial = esc(((list.title || 'С').trim()[0] || 'С').toUpperCase());
+  let thumb = `<div class="list-thumb"><span class="list-thumb-empty" style="color:${esc(t.color)}">${initial}</span></div>`;
   if (photos.length === 1) thumb = `<div class="list-thumb"><img src="${photos[0]}" alt="" loading="lazy"/></div>`;
   else if (photos.length >= 2) thumb = `<div class="list-thumb grid-2"><img src="${photos[0]}" alt="" loading="lazy"/><img src="${photos[1]}" alt="" loading="lazy"/></div>`;
 
-  const overLim = Number(t.limitKzt) > 0 && totalKzt > Number(t.limitKzt);
   const tagLabel = list.subtype ? `${t.name} · ${list.subtype}` : t.name;
 
   return `<article class="list-card" data-list-id="${esc(list.id)}">
@@ -206,7 +207,6 @@ function renderListCard(list) {
       <div class="list-card-meta">
         <span>${formatDateShort(list.updatedAt)} · ${bought}/${count}</span>
         ${totalKzt > 0 ? `<span class="price-badge">≈ ${esc(formatMoney(totalKzt, '₸'))}</span>` : ''}
-        ${overLim ? `<span class="limit-warn">лимит!</span>` : ''}
         <span class="folder-tag"><span class="tag-dot" style="background:${esc(t.color)}"></span>${esc(tagLabel)}</span>
       </div>
     </div>
@@ -217,12 +217,12 @@ function renderListCard(list) {
 function renderHome() {
   renderTypeChips();
   const banner = $('#home-assistant-banner');
-  if (state.settings.enableAgent === false || state.settings.showBanner === false) {
+  if (state.settings.enableAgent === false || state.settings.showBanner !== true) {
     banner.classList.add('hidden');
   } else {
     banner.classList.remove('hidden');
     const info = agentStatusBannerText(state);
-    banner.innerHTML = `<div class="ab-left"><div class="ab-spark">✦</div><div class="ab-text">${info.text}</div></div><span class="ab-cta">Открыть ›</span>`;
+    banner.innerHTML = `<div class="ab-left"><div class="ab-spark">•</div><div class="ab-text">${info.text}</div></div><span class="ab-cta">Открыть ›</span>`;
     banner.onclick = () => {
       switchTab('agent');
       runAgentQuery(info.query, null, false);
@@ -239,7 +239,7 @@ function renderHome() {
   const container = $('#lists-container');
 
   if (!filtered.length) {
-    container.innerHTML = `<div class="empty-state"><div class="empty-emoji">✨</div><h3>Пока пусто</h3><p>Нажми кнопку «+» справа внизу, чтобы создать первую подборку.</p></div>`;
+    container.innerHTML = `<div class="empty-state"><h3>Пока пусто</h3><p>Нажми кнопку «+» справа внизу, чтобы создать первую подборку.</p></div>`;
     return;
   }
   let html = '';
@@ -419,7 +419,7 @@ function renderAllItems() {
     const st = item.links?.find((l) => (l.url || '').trim());
     const storeInfo = st ? detectStore(st.url) : null;
     return `<div class="flat-item-card glass" data-jump-list="${esc(list.id)}">
-      <div class="flat-thumb">${thumb ? `<img src="${thumb}" alt="" loading="lazy"/>` : `<span style="color:${esc(type.color)}">✦</span>`}</div>
+      <div class="flat-thumb">${thumb ? `<img src="${thumb}" alt="" loading="lazy"/>` : `<span style="color:${esc(type.color)};font-weight:800;font-size:18px">${esc(((item.title || 'Т').trim()[0] || 'Т').toUpperCase())}</span>`}</div>
       <div class="flat-info">
         <div class="flat-title">${esc(item.title)}</div>
         <div class="flat-meta">${esc(list.title)}${item.series ? ' · ' + esc(item.series) : ''}</div>
@@ -487,7 +487,7 @@ function renderAgentFeed() {
       `<button class="msg-action-btn" data-mi="${idx}" data-ai="${ai}">${esc(a.label)}</button>`
     ).join('');
     return `<div class="msg-bubble msg-bot">
-      <h4>✦ ${esc(m.title)}</h4>
+      <h4>${esc(m.title)}</h4>
       <div>${m.html}</div>
       ${acts ? `<div class="msg-action-row">${acts}</div>` : ''}
     </div>`;
@@ -500,6 +500,25 @@ function renderAgentFeed() {
     else if (act.action === 'open_saved') openSavedMoneyModal();
     else if (act.action === 'open_types') openTypesManager();
     else if (act.action === 'open_fx') openFxModal();
+    else if (act.action === 'open_item_draft') {
+      const d = act.draft || {};
+      let target = (state.lists || []).find((l) => l.id === d.listId) || state.lists[0];
+      if (!target) {
+        target = { id: uid('list'), title: 'Мои покупки', typeId: state.types[0]?.id || '', subtype: '', pinned: true, updatedAt: Date.now(), items: [] };
+        state.lists.unshift(target);
+      }
+      openList(target.id);
+      openItemEditor(target, null, {
+        title: d.title || '',
+        series: d.series || '',
+        price: d.price || '',
+        currency: d.currency || '₸',
+        priority: d.priority || 'medium',
+        isCombo: !!d.isCombo,
+        note: d.note || '',
+        links: Array.isArray(d.links) && d.links.length ? d.links.map((l) => ({ id: uid('lnk'), label: l.label || '', url: l.url || '' })) : [{ id: uid('lnk'), label: '', url: '' }]
+      });
+    }
     else if (act.action === 'merge_series' && act.series) await mergeSeriesIntoCombo(act.series);
   }));
   feed.scrollTop = feed.scrollHeight;
@@ -554,7 +573,7 @@ async function mergeSeriesIntoCombo(seriesName) {
 async function runAgentQuery(query, displayLabel = null, showUserBubble = true) {
   if (showUserBubble) state.chatHistory.push({ role: 'user', text: displayLabel || query });
   let reply = null;
-  const isPreset = ['affordable', 'combos', 'limits', 'top3', 'summary'].includes(query);
+  const isPreset = ['affordable', 'combos', 'limits', 'top3', 'summary', 'create_card'].includes(query);
   if (!isPreset && (state.settings.geminiApiKey || '').trim()) {
     try {
       showToast('Агент думает…');
@@ -572,18 +591,187 @@ async function runAgentQuery(query, displayLabel = null, showUserBubble = true) 
 
 /* ==================== NAVIGATION ==================== */
 
-function switchTab(tab) {
+function getVisibleTabs() {
+  const tabs = ['home', 'items', 'steam'];
+  if (state?.settings?.enableAgent !== false) tabs.push('agent');
+  tabs.push('budget');
+  return tabs;
+}
+
+function getViewEl(tab) {
+  return $(`#view-${tab}`);
+}
+
+function switchTab(tab, forcedDir = null) {
   if (tab === 'agent' && state.settings.enableAgent === false) tab = 'home';
+  const tabs = getVisibleTabs();
+  const prevTab = currentTab;
+  const oldIdx = tabs.indexOf(prevTab);
+  const newIdx = tabs.indexOf(tab);
+  const dir = forcedDir !== null ? forcedDir : (newIdx >= oldIdx ? 1 : -1);
+
   currentTab = tab;
   $$('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-  $('#view-home').classList.toggle('active', tab === 'home');
-  $('#view-items').classList.toggle('active', tab === 'items');
-  $('#view-agent').classList.toggle('active', tab === 'agent');
-  $('#view-budget').classList.toggle('active', tab === 'budget');
+
+  tabs.forEach((t) => {
+    const el = getViewEl(t);
+    if (!el) return;
+    el.classList.remove('is-dragging', 'exit-left', 'exit-right');
+    el.style.transform = '';
+    el.style.opacity = '';
+    el.style.transition = '';
+  });
+
+  const nextEl = getViewEl(tab);
+  const prevEl = prevTab && prevTab !== tab ? getViewEl(prevTab) : null;
+
+  if (prevEl && nextEl) {
+    // Prepare incoming off-side slightly without flashing, then smoothly glide on next frame
+    nextEl.style.transition = 'none';
+    nextEl.style.transform = `translate3d(${dir * 38}px, 0, 0)`;
+    nextEl.style.opacity = '0';
+    nextEl.classList.add('active');
+    void nextEl.offsetWidth;
+    nextEl.style.transition = '';
+    nextEl.style.transform = '';
+    nextEl.style.opacity = '';
+
+    prevEl.classList.remove('active');
+    prevEl.classList.add(dir > 0 ? 'exit-left' : 'exit-right');
+    setTimeout(() => prevEl.classList.remove('exit-left', 'exit-right'), 300);
+  } else {
+    $$('.view:not(.detail-view)').forEach((v) => v.classList.toggle('active', v.id === `view-${tab}`));
+  }
+
   if (tab === 'home') renderHome();
   if (tab === 'items') renderAllItems();
+  if (tab === 'steam' && typeof renderSteamView === 'function') renderSteamView();
   if (tab === 'agent') renderAgentFeed();
   if (tab === 'budget') renderBudget();
+}
+
+function initSwipeNavigation() {
+  const shell = $('#app');
+  if (!shell) return;
+  let sx = 0, sy = 0, startTime = 0, active = false, mode = null; // mode: 'tab' | 'back'
+  let dx = 0, neighborEl = null, neighborDir = 0, curEl = null;
+
+  const isBlocked = (target) => {
+    if (!$('#modal-backdrop').classList.contains('hidden')) return true;
+    if (!$('#collage-overlay').classList.contains('hidden')) return true;
+    if (!$('#lightbox').classList.contains('hidden')) return true;
+    return !!target.closest('input, textarea, select, .chips-scroll, .agent-quick-row, .cs-slots-row, .sub-tags, .filter-bar, [data-no-swipe]');
+  };
+
+  shell.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || isBlocked(e.target)) { active = false; return; }
+    sx = e.touches[0].clientX;
+    sy = e.touches[0].clientY;
+    startTime = Date.now();
+    dx = 0;
+    mode = null;
+    neighborEl = null;
+    active = true;
+    if (activeListId) {
+      curEl = $('#view-list-detail');
+      if (sx < 44) mode = 'back';
+      else active = false;
+    } else {
+      curEl = getViewEl(currentTab);
+    }
+  }, { passive: true });
+
+  shell.addEventListener('touchmove', (e) => {
+    if (!active || !curEl) return;
+    const tx = e.touches[0].clientX;
+    const ty = e.touches[0].clientY;
+    const curDx = tx - sx;
+    const curDy = ty - sy;
+
+    if (!mode) {
+      if (Math.abs(curDy) > 14 && Math.abs(curDy) > Math.abs(curDx)) { active = false; return; }
+      if (Math.abs(curDx) > 14 && Math.abs(curDx) > Math.abs(curDy) * 1.35) mode = 'tab';
+      else return;
+    }
+
+    dx = curDx;
+    if (mode === 'back') {
+      if (dx < 0) dx = 0;
+      curEl.classList.add('is-dragging');
+      curEl.style.transform = `translate3d(${dx}px, 0, 0)`;
+      curEl.style.opacity = String(Math.max(0.4, 1 - dx / 480));
+      return;
+    }
+
+    const tabs = getVisibleTabs();
+    const idx = tabs.indexOf(currentTab);
+    const wantDir = dx < 0 ? 1 : -1;
+    const nextIdx = idx + wantDir;
+    const hasNeighbor = nextIdx >= 0 && nextIdx < tabs.length;
+
+    curEl.classList.add('is-dragging');
+    const effDx = hasNeighbor ? dx : dx * 0.24;
+    curEl.style.transform = `translate3d(${effDx}px, 0, 0)`;
+    curEl.style.opacity = String(hasNeighbor ? Math.max(0.58, 1 - Math.abs(dx) / 520) : 1);
+
+    const nextEl = hasNeighbor ? getViewEl(tabs[nextIdx]) : null;
+    if (neighborEl && neighborEl !== nextEl) {
+      neighborEl.classList.remove('is-dragging');
+      neighborEl.style.visibility = '';
+      neighborEl.style.transform = '';
+      neighborEl.style.opacity = '';
+    }
+    neighborEl = nextEl;
+    neighborDir = wantDir;
+    if (neighborEl) {
+      const w = shell.clientWidth || 412;
+      neighborEl.classList.add('is-dragging');
+      neighborEl.style.visibility = 'visible';
+      neighborEl.style.transform = `translate3d(${(wantDir * w * 0.42) + effDx * 0.42}px, 0, 0)`;
+      neighborEl.style.opacity = String(Math.min(1, Math.abs(dx) / 140));
+    }
+  }, { passive: true });
+
+  const finishSwipe = () => {
+    if (!active || !curEl) { active = false; return; }
+    const elapsed = Math.max(1, Date.now() - startTime);
+    const velocity = Math.abs(dx) / elapsed;
+
+    if (mode === 'back') {
+      curEl.classList.remove('is-dragging');
+      curEl.style.transform = '';
+      curEl.style.opacity = '';
+      if (dx > 72 || (dx > 40 && velocity > 0.35)) closeList();
+      active = false;
+      return;
+    }
+
+    if (mode === 'tab') {
+      const tabs = getVisibleTabs();
+      const idx = tabs.indexOf(currentTab);
+      const nextIdx = idx + neighborDir;
+      const shouldCommit = (Math.abs(dx) > 68 || (Math.abs(dx) > 36 && velocity > 0.32)) && nextIdx >= 0 && nextIdx < tabs.length;
+
+      if (neighborEl) {
+        neighborEl.classList.remove('is-dragging');
+        neighborEl.style.visibility = '';
+        neighborEl.style.transform = '';
+        neighborEl.style.opacity = '';
+      }
+      curEl.classList.remove('is-dragging');
+      curEl.style.transform = '';
+      curEl.style.opacity = '';
+
+      if (shouldCommit) switchTab(tabs[nextIdx], neighborDir);
+    }
+    active = false;
+    mode = null;
+    neighborEl = null;
+    curEl = null;
+  };
+
+  shell.addEventListener('touchend', finishSwipe, { passive: true });
+  shell.addEventListener('touchcancel', finishSwipe, { passive: true });
 }
 
 function openList(listId) {
@@ -632,13 +820,14 @@ function openCreateListModal() {
 function openListSettingsModal(list) {
   openModal(`
     <h2 class="sheet-title">Настройки списка</h2>
+    <div class="field"><label>Название списка</label><input id="ls-title" type="text" value="${esc(list.title || '')}" placeholder="Название…" /></div>
     <div class="field-row">
-      <div class="field"><label>Тип</label><select id="ls-type">${state.types.map((t) => `<option value="${esc(t.id)}" ${t.id === list.typeId ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>Категория</label><select id="ls-type">${state.types.map((t) => `<option value="${esc(t.id)}" ${t.id === list.typeId ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>
       <div class="field"><label>Подтип</label><select id="ls-sub"></select></div>
     </div>
     <div class="btn-row"><button class="btn btn-primary" id="ls-save">Сохранить</button></div>
     <div class="menu-list" style="margin-top:12px">
-      <button class="menu-item" id="ls-collage"><span>✦ Склеить / отзеркалить фото (коллаж)</span><span>›</span></button>
+      <button class="menu-item" id="ls-collage"><span>Склеить / отзеркалить фото (коллаж)</span><span>›</span></button>
       <button class="menu-item" id="ls-sort-price">Сортировать по цене (в ₸) ↓</button>
       <button class="menu-item" id="ls-share-txt">Скопировать список текстом</button>
       <button class="menu-item danger" id="ls-delete">Удалить список</button>
@@ -651,8 +840,10 @@ function openListSettingsModal(list) {
   fill(list.subtype);
   $('#ls-type').addEventListener('change', () => fill(''));
   $('#ls-save').addEventListener('click', async () => {
+    const newTitle = $('#ls-title').value.trim();
+    if (newTitle) list.title = newTitle;
     list.typeId = $('#ls-type').value; list.subtype = $('#ls-sub').value; list.updatedAt = Date.now();
-    await persist(); closeModal(); renderListDetail(); renderHome();
+    await persist(); closeModal(); renderListDetail(); renderHome(); showToast('Список обновлён');
   });
   $('#ls-collage').addEventListener('click', () => {
     closeModal();
@@ -740,8 +931,8 @@ function openItemEditor(list, existing = null, preset = {}) {
     <div class="field"><label>Название</label><input id="ed-title" type="text" value="${esc(existing?.title || preset.title || '')}" placeholder="Например: Barbatos + Bael" /></div>
     <div class="field"><label>Аниме / серия (Агент сам найдёт пары!)</label><input id="ed-series" type="text" value="${esc(existing?.series || preset.series || '')}" placeholder="Например: Gundam: IBO, Overlord" /></div>
     <div class="field-row">
-      <div class="field"><label>Цена</label><input id="ed-price" type="number" inputmode="decimal" value="${existing?.price || ''}" placeholder="0" /></div>
-      <div class="field narrow"><label>Валюта</label><select id="ed-currency">${Object.entries(CURRENCIES).map(([k, v]) => `<option value="${esc(k)}" ${(existing?.currency || '₸') === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></div>
+      <div class="field"><label>Цена</label><input id="ed-price" type="number" inputmode="decimal" value="${existing?.price || preset.price || ''}" placeholder="0" /></div>
+      <div class="field narrow"><label>Валюта</label><select id="ed-currency">${Object.entries(CURRENCIES).map(([k, v]) => `<option value="${esc(k)}" ${(existing?.currency || preset.currency || '₸') === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></div>
     </div>
     <div class="field"><label>Статус</label><div class="seg-row" id="ed-status-seg">
       <button type="button" class="seg-btn ${editorCtx.status === 'saved' ? 'active' : ''}" data-st="saved">Отложено</button>
@@ -815,42 +1006,77 @@ function openItemEditor(list, existing = null, preset = {}) {
 function openTypesManager() {
   const render = () => {
     openModal(`
-      <h2 class="sheet-title">Типы, подтипы и лимиты (₸)</h2>
+      <h2 class="sheet-title">Категории и подтипы</h2>
+      <p class="budget-sub" style="margin:-8px 0 12px">Нажми на цвет, чтобы сменить. Меняй названия («Хотелки», «Gundam / Mecha» и др.) прямо в строках — сохраняется автоматически.</p>
       <div>
-        ${state.types.map((t) => `<div class="type-row">
+        ${state.types.map((t, idx) => `<div class="type-row">
           <div class="type-row-head">
-            <div class="type-name-wrap"><span class="type-color-dot" style="background:${esc(t.color)}"></span><span>${esc(t.name)}</span></div>
-            <button class="search-clear" data-del-type="${esc(t.id)}">×</button>
+            <div class="type-name-wrap" style="flex:1;min-width:0">
+              <button type="button" class="type-color-btn" data-color-type="${esc(t.id)}" title="Сменить цвет" style="background:${esc(t.color)}"></button>
+              <input type="text" class="tm-name-inp" data-tid="${esc(t.id)}" value="${esc(t.name)}" aria-label="Название категории" />
+            </div>
+            <div class="tm-ctrl-btns">
+              <button type="button" class="tm-mini-btn" data-move-type="${idx}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} title="Выше">↑</button>
+              <button type="button" class="tm-mini-btn" data-move-type="${idx}" data-dir="1" ${idx === state.types.length - 1 ? 'disabled' : ''} title="Ниже">↓</button>
+              <button type="button" class="search-clear" data-del-type="${esc(t.id)}" title="Удалить">×</button>
+            </div>
           </div>
           <div class="field" style="margin-bottom:8px"><input type="number" class="tm-lim" data-tid="${esc(t.id)}" value="${Number(t.limitKzt) || ''}" placeholder="Лимит в ₸ (0 = без лимита)" inputmode="numeric" style="padding:7px 10px;font-size:13px"/></div>
           <div class="sub-tags">
-            ${(t.subtypes || []).map((s) => `<span class="sub-tag-pill">${esc(s)} <button data-del-sub="${esc(t.id)}|||${esc(s)}">×</button></span>`).join('')}
-            <button class="sub-tag-pill" style="color:var(--accent);cursor:pointer" data-add-sub="${esc(t.id)}">+ Подтип</button>
+            ${(t.subtypes || []).map((s) => `<span class="sub-tag-pill">${esc(s)} <button type="button" data-del-sub="${esc(t.id)}|||${esc(s)}">×</button></span>`).join('')}
+          </div>
+          <div class="tm-add-sub-row">
+            <input type="text" class="tm-sub-inp" data-sub-inp="${esc(t.id)}" placeholder="Новый подтип…" />
+            <button type="button" class="tm-mini-btn tm-sub-btn" data-add-sub="${esc(t.id)}">+ Подтип</button>
           </div>
         </div>`).join('')}
       </div>
-      <div class="field" style="margin-top:10px"><label>Новый тип</label><div class="field-row"><input id="tm-new-name" type="text" placeholder="Одежда, Дом, Игры…"/><button class="btn btn-primary" id="tm-add-type" style="flex:0 0 110px;height:44px">Добавить</button></div></div>
+      <div class="field" style="margin-top:10px"><label>Новая категория</label><div class="field-row"><input id="tm-new-name" type="text" placeholder="Одежда, Дом, Игры…"/><button class="btn btn-primary" id="tm-add-type" style="flex:0 0 110px;height:44px">Добавить</button></div></div>
     `);
+    $('#modal-content').querySelectorAll('.tm-name-inp').forEach((inp) => inp.addEventListener('change', async () => {
+      const val = inp.value.trim();
+      if (!val) { inp.value = getType(inp.dataset.tid).name; return; }
+      getType(inp.dataset.tid).name = val;
+      await persist(); renderHome(); showToast('Категория переименована');
+    }));
+    $('#modal-content').querySelectorAll('[data-color-type]').forEach((btn) => btn.addEventListener('click', async () => {
+      const t = getType(btn.dataset.colorType);
+      const curIdx = TYPE_COLORS.indexOf(t.color);
+      t.color = TYPE_COLORS[(curIdx + 1) % TYPE_COLORS.length];
+      btn.style.background = t.color;
+      await persist(); renderHome();
+    }));
+    $('#modal-content').querySelectorAll('[data-move-type]').forEach((btn) => btn.addEventListener('click', async () => {
+      const i = Number(btn.dataset.moveType);
+      const j = i + Number(btn.dataset.dir);
+      if (j < 0 || j >= state.types.length) return;
+      [state.types[i], state.types[j]] = [state.types[j], state.types[i]];
+      await persist(); renderHome(); render();
+    }));
     $('#modal-content').querySelectorAll('.tm-lim').forEach((inp) => inp.addEventListener('change', async () => {
       getType(inp.dataset.tid).limitKzt = Number(inp.value) || 0; await persist(); renderHome(); showToast('Лимит сохранён');
     }));
     $('#tm-add-type').addEventListener('click', async () => {
       const name = $('#tm-new-name').value.trim(); if (!name) return;
       state.types.push({ id: uid('t'), name, color: TYPE_COLORS[state.types.length % TYPE_COLORS.length], limitKzt: 0, subtypes: [] });
-      await persist(); renderHome(); render();
+      await persist(); renderHome(); render(); showToast('Категория добавлена');
     });
     $('#modal-content').querySelectorAll('[data-add-sub]').forEach((b) => b.addEventListener('click', async () => {
-      const sub = prompt('Название подтипа:')?.trim(); if (!sub) return;
-      const t = getType(b.dataset.addSub); if (!t.subtypes.includes(sub)) t.subtypes.push(sub);
-      await persist(); renderHome(); render();
+      const tid = b.dataset.addSub;
+      const inp = $('#modal-content').querySelector(`[data-sub-inp="${tid}"]`);
+      const sub = (inp?.value || '').trim();
+      if (!sub) return;
+      const t = getType(tid);
+      if (!t.subtypes.includes(sub)) t.subtypes.push(sub);
+      await persist(); renderHome(); render(); showToast('Подтип добавлен');
     }));
     $('#modal-content').querySelectorAll('[data-del-sub]').forEach((b) => b.addEventListener('click', async () => {
       const [tid, sub] = b.dataset.delSub.split('|||'); const t = getType(tid);
       t.subtypes = t.subtypes.filter((x) => x !== sub); await persist(); renderHome(); render();
     }));
     $('#modal-content').querySelectorAll('[data-del-type]').forEach((b) => b.addEventListener('click', async () => {
-      if (state.types.length <= 1) return showToast('Нужен хотя бы 1 тип');
-      if (!confirm('Удалить тип?')) return;
+      if (state.types.length <= 1) return showToast('Нужна хотя бы 1 категория');
+      if (!confirm('Удалить категорию? Списки переедут в первую категорию.')) return;
       state.types = state.types.filter((x) => x.id !== b.dataset.delType);
       for (const l of state.lists) if (l.typeId === b.dataset.delType) { l.typeId = state.types[0].id; l.subtype = ''; }
       if (activeTypeId === b.dataset.delType) { activeTypeId = 'all'; activeSubtype = 'all'; }
@@ -914,7 +1140,7 @@ function openSettingsModal() {
   const lastBak = s.lastBackupAt ? formatDateShort(s.lastBackupAt) : 'ещё не было';
 
   openModal(`
-    <h2 class="sheet-title">Настройки Хотелки Pro</h2>
+    <h2 class="sheet-title">Настройки «Банто»</h2>
 
     <div class="settings-card">
       <div class="settings-group-title">Тема и стекло</div>
@@ -957,8 +1183,8 @@ function openSettingsModal() {
         <button class="switch ${s.lowFx ? 'on' : ''}" id="set-lowfx"></button>
       </div>
       <div class="toggle-row ${agentEnabled ? '' : 'hidden'}" id="set-banner-row">
-        <div class="toggle-meta"><b>Баннер Агента на главном</b><span>Умные подсказки под поиском</span></div>
-        <button class="switch ${s.showBanner !== false ? 'on' : ''}" id="set-banner"></button>
+        <div class="toggle-meta"><b>Баннер Агента на главном</b><span>По умолчанию выкл. — лимиты видны внутри «Агент» и «Бюджет»</span></div>
+        <button class="switch ${s.showBanner === true ? 'on' : ''}" id="set-banner"></button>
       </div>
     </div>
 
@@ -1084,7 +1310,10 @@ function openSettingsModal() {
     showToast(enabled ? 'Агент включён (локально бесплатно)' : 'Агент скрыт');
   });
   $('#set-banner').addEventListener('click', async (e) => {
-    s.showBanner = s.showBanner === false ? true : false; e.currentTarget.classList.toggle('on', s.showBanner); await persist(); renderHome();
+    s.bannerUserSet = true;
+    s.showBanner = s.showBanner !== true;
+    e.currentTarget.classList.toggle('on', s.showBanner);
+    await persist(); renderHome();
   });
   $('#set-photo-preset').addEventListener('change', async (e) => {
     s.photoPreset = e.target.value; await persist(); showToast('Качество фото обновлено');
@@ -1103,9 +1332,9 @@ function openSettingsModal() {
   });
   $('#set-share-bak').addEventListener('click', async () => {
     try {
-      const file = new File([JSON.stringify(state)], `wishnotes-pro-backup.json`, { type: 'application/json' });
+      const file = new File([JSON.stringify(state)], `banto-backup.json`, { type: 'application/json' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ title: 'Бэкап Хотелки Pro', files: [file] });
+        await navigator.share({ title: 'Бэкап Банто', files: [file] });
         s.lastBackupAt = Date.now(); await persist();
       } else {
         downloadJsonBackup(state); showToast('Скачано (Share недоступен)');
@@ -1114,7 +1343,7 @@ function openSettingsModal() {
   });
   $('#set-import').addEventListener('click', () => { closeModal(); $('#input-import-json').click(); });
   $('#set-reset').addEventListener('click', async () => {
-    if (!confirm('Удалить все списки и товары в Хотелки Pro?')) return;
+    if (!confirm('Удалить все списки и товары в «Банто»?')) return;
     state = { ...getDefaultState(), lists: [], chatHistory: [] };
     await persist(); closeModal(); renderAll(); showToast('База очищена');
   });
@@ -1142,7 +1371,25 @@ async function init() {
   applyAppearance();
 
   $$('.nav-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
-  $('#btn-fab').addEventListener('click', openCreateListModal);
+  $('#btn-fab').addEventListener('click', () => {
+    if (currentTab === 'steam' && typeof openSteamGameEditor === 'function') openSteamGameEditor();
+    else openCreateListModal();
+  });
+  $('#btn-steam-layout')?.addEventListener('click', () => {
+    steamViewMode = steamViewMode === 'grid' ? 'feed' : 'grid';
+    renderSteamView();
+  });
+  $('#btn-steam-quick-photo')?.addEventListener('click', () => $('#input-steam-photo').click());
+  $('#steam-search-input')?.addEventListener('input', (e) => { steamSearch = e.target.value; renderSteamView(); });
+  $('#input-steam-photo')?.addEventListener('change', async (e) => {
+    const pp = PHOTO_PRESETS[state.settings.photoPreset || 'high'] || PHOTO_PRESETS.high;
+    const out = [];
+    for (const f of Array.from(e.target.files || []).slice(0, 4)) {
+      try { out.push(await compressImageFile(f, pp.maxDim, pp.quality)); } catch (err) { showToast(err.message); }
+    }
+    e.target.value = '';
+    if (out.length) openSteamGameEditor(null, { photos: out, status: 'downloaded' });
+  });
   $('#btn-open-search').addEventListener('click', () => { $('#search-bar-wrap').classList.remove('hidden'); $('#global-search-input').focus(); });
   $('#btn-close-search').addEventListener('click', () => { searchQuery = ''; $('#global-search-input').value = ''; $('#search-bar-wrap').classList.add('hidden'); renderHome(); });
   $('#global-search-input').addEventListener('input', (e) => { searchQuery = e.target.value; renderHome(); });
@@ -1233,6 +1480,7 @@ async function init() {
   $('#lightbox').addEventListener('click', (e) => { if (e.target.id === 'lightbox') $('#lightbox').classList.add('hidden'); });
 
   renderAll();
+  initSwipeNavigation();
   handleIncomingShare();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
