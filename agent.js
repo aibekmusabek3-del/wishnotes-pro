@@ -358,12 +358,10 @@ function buildLocalAgentReply(state, rawQuery) {
   const gap = Math.max(0, totalKzt - savedKzt);
   return {
     title: 'Сводка по всем хотелкам (в ₸)',
-    html: `<p>Осталось купить <b>${all.length}</b> поз. на сумму <b>${formatMoney(totalKzt, '₸')}</b>.<br>Отложено сейчас: <b>${formatMoney(savedKzt, '₸')}</b> · До цели: <b>${formatMoney(gap, '₸')}</b>.</p>
-      <p style="font-size:12px;color:#a4aad4">Курсы: 1¥ = ${rates['¥']}₸ · 1$ = ${rates['$']}₸ · 1₽ = ${rates['₽']}₸</p>`,
+    html: `<p>Осталось купить <b>${all.length}</b> поз. на сумму <b>${formatMoney(totalKzt, '₸')}</b>.<br>Отложено сейчас: <b>${formatMoney(savedKzt, '₸')}</b> · До цели: <b>${formatMoney(gap, '₸')}</b>.</p>`,
     actions: [
       { label: 'Что купить сейчас?', query: 'affordable' },
-      { label: 'Пары по аниме', query: 'combos' },
-      { label: 'Курсы валют', action: 'open_fx' }
+      { label: 'Пары по аниме', query: 'combos' }
     ]
   };
 }
