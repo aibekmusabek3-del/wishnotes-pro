@@ -1,4 +1,4 @@
-/* Банто — Импорт заметок и скриншотов в структурированные карточки (AI Vision + оффлайн-парсер текста) */
+/* Banto — Импорт заметок и скриншотов в структурированные карточки (AI Vision + оффлайн-парсер текста) */
 let importerFiles = []; // [{ dataUrl, name, mime }]
 let importerParsed = null; // { target: 'list'|'steam', listTitle, typeId, items[], steamGames[] }
 let importerTab = 'shots'; // 'shots' | 'text'
@@ -174,10 +174,10 @@ function openNotesImporterModal(startTab = 'shots') {
           <div class="field"><label>Категория</label><select id="imp-list-type">${state.types.map((t) => `<option value="${esc(t.id)}" ${t.id === p.typeId ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>
         ` : `<p class="budget-sub" style="margin:-6px 0 10px">Будет добавлено в отдельную вкладку <b>Steam</b>:</p>`}
         <div class="imp-preview-list">${rowsHtml || '<p class="budget-sub">Ничего не найдено — попробуй уточнить текст.</p>'}</div>
-        <p class="budget-sub" style="margin-top:8px">Тяжёлые скрины заметки в «Банто» не сохраняются — остаются только чистые карточки. Оригиналы в Галерее телефона при желании удали вручную.</p>
+        <p class="budget-sub" style="margin-top:8px">Тяжёлые скрины заметки в Banto не сохраняются — остаются только чистые карточки. Оригиналы в Галерее телефона при желании удали вручную.</p>
         <div class="btn-row">
           <button type="button" class="btn btn-secondary" id="imp-back">Назад</button>
-          <button type="button" class="btn btn-primary" id="imp-commit">Создать в «Банто»</button>
+          <button type="button" class="btn btn-primary" id="imp-commit">Создать в Banto</button>
         </div>
       `);
 
@@ -227,7 +227,7 @@ function openNotesImporterModal(startTab = 'shots') {
       </div>
 
       ${importerTab === 'shots' ? `
-        <p class="budget-sub" style="margin:0 0 10px">Загрузи до 10 скринов из Заметок или Steam. ИИ сам перенесёт текст, цены, ссылки и статусы, а сами скриншоты из памяти «Банто» сразу удалит.</p>
+        <p class="budget-sub" style="margin:0 0 10px">Загрузи до 10 скринов из Заметок или Steam. ИИ сам перенесёт текст, цены, ссылки и статусы, а сами скриншоты из памяти Banto сразу удалит.</p>
         ${!hasKey ? `
           <div class="field">
             <label>Нужен Gemini API Key (бесплатный на aistudio.google.com/apikey)</label>
@@ -239,7 +239,7 @@ function openNotesImporterModal(startTab = 'shots') {
           ${importerFiles.length < 10 ? `<button type="button" class="editor-photo-add" id="imp-pick-files"><span style="font-size:20px;line-height:1">+</span><span>Скрины</span></button>` : ''}
         </div>
         <input id="imp-file-input" type="file" accept="image/*" multiple class="hidden" />
-        <p class="budget-sub" style="margin-top:8px">Важно: браузер не имеет доступа к удалению оригиналов из Галереи телефона — внутри «Банто» они не сохраняются, а с телефона их можно удалить после проверки.</p>
+        <p class="budget-sub" style="margin-top:8px">Важно: браузер не имеет доступа к удалению оригиналов из Галереи телефона — внутри Banto они не сохраняются, а с телефона их можно удалить после проверки.</p>
         <div class="btn-row">
           <button type="button" class="btn btn-secondary" id="imp-cancel">Закрыть</button>
           <button type="button" class="btn btn-primary" id="imp-run-ai">Разобрать с ИИ</button>
