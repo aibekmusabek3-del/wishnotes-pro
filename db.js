@@ -1,4 +1,4 @@
-/* Хотелки Pro — IndexedDB + курсы валют + лимиты + совместимый импорт */
+/* Банто — IndexedDB + курсы валют + лимиты + Steam + совместимый импорт */
 const DB_NAME = 'wishnotes_pro_db_v1';
 const DB_VER = 1;
 const STORE_STATE = 'state';
@@ -19,7 +19,7 @@ const DEFAULT_RATES_TO_KZT = {
   '₽': 5.3
 };
 
-const TYPE_COLORS = ['#f5b82e', '#60a5fa', '#a78bfa', '#34d399', '#fb7185', '#fb923c', '#38bdf8'];
+const TYPE_COLORS = ['#8ab4f8', '#93c5fd', '#a5b4fc', '#6ee7b7', '#e5989b', '#d4b886', '#94a3b8'];
 
 function uid(prefix = 'id') {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -115,21 +115,22 @@ function getDefaultState() {
       lowFx: false,
       theme: 'aurora',
       cardTemplate: 'glass',
-      accent: '#f5b82e',
-      blurPx: 22,
-      glassAlpha: 0.065,
+      accent: '#8ab4f8',
+      blurPx: 20,
+      glassAlpha: 0.055,
       photoPreset: 'high',
-      showBanner: true,
+      showBanner: false,
+      bannerUserSet: false,
       enableAgent: true,
       lastBackupAt: null,
       geminiApiKey: ''
     },
     customThemes: [],
     types: [
-      { id: 't_wishlist', name: 'Хотелки', color: '#f5b82e', limitKzt: 600000, subtypes: ['Первичные покупки', 'Периферия', 'Накопить'] },
-      { id: 't_mecha', name: 'Gundam / Mecha', color: '#60a5fa', limitKzt: 120000, subtypes: ['Main', 'Модели', 'Враги / пары'] },
-      { id: 't_combo', name: 'Сочетания', color: '#a78bfa', limitKzt: 90000, subtypes: ['Фигурки + боксы', 'Полки'] },
-      { id: 't_tools', name: 'Инструменты', color: '#34d399', limitKzt: 60000, subtypes: ['Покраска', 'Сборка', 'Защита'] }
+      { id: 't_wishlist', name: 'Хотелки', color: '#8ab4f8', limitKzt: 600000, subtypes: ['Первичные покупки', 'Периферия', 'Накопить'] },
+      { id: 't_mecha', name: 'Gundam / Mecha', color: '#93c5fd', limitKzt: 120000, subtypes: ['Main', 'Модели', 'Враги / пары'] },
+      { id: 't_combo', name: 'Сочетания', color: '#a5b4fc', limitKzt: 90000, subtypes: ['Фигурки + боксы', 'Полки'] },
+      { id: 't_tools', name: 'Инструменты', color: '#6ee7b7', limitKzt: 60000, subtypes: ['Покраска', 'Сборка', 'Защита'] }
     ],
     lists: [
       {
@@ -291,7 +292,33 @@ function getDefaultState() {
         ]
       }
     ],
-    chatHistory: []
+    chatHistory: [],
+    steamGames: [
+      {
+        id: 'sg_demo_dl',
+        title: 'Скачано (пример скрина)',
+        status: 'downloaded',
+        tag: 'Коллекция',
+        hours: '',
+        url: '',
+        note: 'Нажми, чтобы заменить скриншотом из своего Steam',
+        photos: [],
+        createdAt: now - 3600_000 * 10,
+        updatedAt: now - 3600_000 * 10
+      },
+      {
+        id: 'sg_demo_lib',
+        title: 'Библиотека Steam (пример)',
+        status: 'library',
+        tag: 'Библиотека',
+        hours: '',
+        url: '',
+        note: 'Храни здесь скрины игр, папок и статусы отдельно от покупок',
+        photos: [],
+        createdAt: now - 3600_000 * 24,
+        updatedAt: now - 3600_000 * 24
+      }
+    ]
   };
 }
 
@@ -300,7 +327,8 @@ function normalizeImportedState(raw) {
   const s = { ...base, ...raw };
   s.settings = { ...base.settings, ...(raw.settings || {}) };
   if (typeof s.settings.enableAgent !== 'boolean') s.settings.enableAgent = true;
-  if (typeof s.settings.showBanner !== 'boolean') s.settings.showBanner = true;
+  if (!s.settings.bannerUserSet) s.settings.showBanner = false;
+  if (typeof s.settings.showBanner !== 'boolean') s.settings.showBanner = false;
   s.settings.ratesToKzt = { ...DEFAULT_RATES_TO_KZT, ...(s.settings.ratesToKzt || {}) };
   s.settings.savedMoney = { '₸': 0, '¥': 0, '$': 0, '₽': 0, ...(s.settings.savedMoney || {}) };
   s.types = (raw.types || []).map((t) => ({ ...t, limitKzt: Number(t.limitKzt) || 0, subtypes: t.subtypes || [] }));
@@ -310,6 +338,7 @@ function normalizeImportedState(raw) {
   }));
   s.chatHistory = Array.isArray(raw.chatHistory) ? raw.chatHistory : [];
   s.customThemes = Array.isArray(raw.customThemes) ? raw.customThemes : [];
+  s.steamGames = Array.isArray(raw.steamGames) ? raw.steamGames : (raw.lists ? [] : base.steamGames);
   return s;
 }
 
@@ -387,7 +416,7 @@ function downloadJsonBackup(state) {
   const blob = new Blob([JSON.stringify(state)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `wishnotes-pro-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `banto-backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
