@@ -23,8 +23,11 @@
   </div>
 
   <div id="app" class="app-shell">
+    <!-- Горизонтальная карусель разделов (страницы строго рядом, без наложения!) -->
+    <div id="pager-viewport" class="pager-viewport">
+      <div id="pager-track" class="pager-track">
     <!-- Главный экран (Списки / Заметки) -->
-    <section id="view-home" class="view active">
+    <section id="view-home" class="page-slide active">
       <header class="top-bar">
         <div class="top-title-wrap">
           <div class="brand-row">
@@ -36,7 +39,7 @@
           <button id="btn-open-search" class="icon-btn glass" aria-label="Поиск" title="Поиск">
             <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
           </button>
-          <button id="btn-home-menu" class="icon-btn glass" aria-label="Меню" title="Меню и курсы">
+          <button id="btn-home-menu" class="icon-btn glass" aria-label="Меню" title="Настройки">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg>
           </button>
         </div>
@@ -68,7 +71,7 @@
     </section>
 
     <!-- Вкладка «Все товары» -->
-    <section id="view-items" class="view">
+    <section id="view-items" class="page-slide">
       <header class="top-bar">
         <div class="top-title-wrap">
           <h1 class="page-title">Каталог</h1>
@@ -93,8 +96,6 @@
           <option value="kaspi">Kaspi</option>
           <option value="wb">Wildberries</option>
           <option value="ozon">Ozon</option>
-          <option value="aliexpress">AliExpress</option>
-          <option value="other">Другой</option>
         </select>
         <select id="filter-sort" class="pill-select glass">
           <option value="newest">Сначала новые</option>
@@ -107,7 +108,7 @@
     </section>
 
     <!-- Вкладка «Steam — библиотека игр» -->
-    <section id="view-steam" class="view">
+    <section id="view-steam" class="page-slide">
       <header class="top-bar">
         <div class="top-title-wrap">
           <div class="brand-row">
@@ -139,7 +140,7 @@
     </section>
 
     <!-- Вкладка «Агент / Помощник» -->
-    <section id="view-agent" class="view">
+    <section id="view-agent" class="page-slide">
       <header class="top-bar">
         <div class="top-title-wrap">
           <div class="brand-row">
@@ -148,11 +149,7 @@
           </div>
           <span class="page-subtitle">Сочетания, бюджет и советы по покупкам</span>
         </div>
-        <div class="top-actions">
-          <button id="btn-agent-refresh-fx" class="icon-btn glass" title="Обновить курсы валют" aria-label="Курсы">
-            <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 11-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-          </button>
-        </div>
+        <div class="top-actions"></div>
       </header>
 
       <div class="agent-quick-row">
@@ -176,16 +173,13 @@
     </section>
 
     <!-- Вкладка «Бюджет» -->
-    <section id="view-budget" class="view">
+    <section id="view-budget" class="page-slide">
       <header class="top-bar">
         <div class="top-title-wrap">
           <h1 class="page-title">Бюджет</h1>
           <span id="budget-fx-label" class="page-subtitle"></span>
         </div>
         <div class="top-actions">
-          <button id="btn-budget-fx" class="icon-btn glass" title="Курсы валют и лимиты" aria-label="Курсы и лимиты">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h5M9.5 14.5h5"/></svg>
-          </button>
           <button id="btn-budget-goal" class="icon-btn glass" title="Сколько отложено" aria-label="Накоплено">
             <svg viewBox="0 0 24 24"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
           </button>
@@ -193,6 +187,8 @@
       </header>
       <main id="budget-container" class="scroll-content"></main>
     </section>
+      </div>
+    </div>
 
     <!-- Детальный экран списка -->
     <section id="view-list-detail" class="view detail-view">
