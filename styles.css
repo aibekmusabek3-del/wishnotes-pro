@@ -304,6 +304,7 @@ body[data-surface="ribs"] .aurora-bg::after {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  touch-action: pan-y;
   z-index: 2;
 }
 .pager-track {
@@ -328,6 +329,7 @@ body[data-surface="ribs"] .aurora-bg::after {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  contain: layout style;
 }
 .page-slide.agent-disabled {
   display: none !important;
@@ -1154,3 +1156,33 @@ body[data-surface="ribs"] .aurora-bg::after {
 .imp-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .imp-row-main b { font-size: 13.5px; }
 .imp-row-main span { font-size: 11.5px; color: var(--text-2); }
+
+/* ===== Оптимизация 120 Гц / OnePlus 13 ===== */
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+button, .chip, .nav-btn, .list-card, .steam-card, .flat-item-card, .seg-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.scroll-content {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.chips-scroll, .agent-quick-row, .cs-slots-row {
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+}
+.list-card, .flat-item-card, .steam-card {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 98px;
+}
+.floating-nav, .detail-dock {
+  transform: translateZ(0);
+}
+body.tab-hidden .orb,
+body.low-fx .orb {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb { animation: none !important; }
+  .pager-track { transition-duration: 0.12s !important; }
+}
