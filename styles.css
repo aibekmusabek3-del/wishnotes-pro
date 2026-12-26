@@ -860,18 +860,19 @@ body[data-surface="ribs"] .aurora-bg::after {
 
 /* Detail toolbar */
 .detail-dock {
-  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(14px + var(--safe-b));
-  display: flex; align-items: center; gap: 4px; border-radius: 999px; padding: 6px; z-index: 8;
+  position: absolute; left: 50%; transform: translate3d(-50%, 0, 0); bottom: calc(14px + var(--safe-b));
+  display: flex; align-items: center; gap: 4px; border-radius: 999px; padding: 5px 6px; z-index: 8;
+  max-width: calc(100% - 20px); box-sizing: border-box;
 }
 .dock-btn {
   border: none; background: transparent; color: var(--text);
-  border-radius: 999px; padding: 8px 13px;
+  border-radius: 999px; padding: 8px 12px; flex-shrink: 0;
   display: inline-flex; align-items: center; gap: 6px;
   font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
 }
 .dock-btn.active { color: var(--accent); background: var(--accent-dim); }
 .dock-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.dock-btn-accent { background: var(--accent-grad); color: #141016; width: 44px; height: 44px; padding: 0; justify-content: center; }
+.dock-btn-accent { background: var(--accent-grad); color: #0b101b; width: 44px; height: 44px; padding: 0; justify-content: center; flex-shrink: 0; }
 .dock-btn-accent svg { width: 22px; height: 22px; stroke-width: 2.6; }
 
 /* Empty state */
@@ -963,7 +964,13 @@ body[data-surface="ribs"] .aurora-bg::after {
 }
 .tm-sub-btn { color: var(--accent); white-space: nowrap; }
 .sub-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.sub-tag-pill { display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.11); border-radius: 999px; padding: 4px 10px; font-size: 12px; }
+.sub-tag-pill { display: inline-flex; align-items: center; gap: 4px; background: rgba(148,163,184,0.08); border: 1px solid rgba(203,213,225,0.12); border-radius: 999px; padding: 3px 8px 3px 9px; font-size: 12px; }
+.tm-sub-edit {
+  background: transparent; border: none; color: var(--text); font-size: 12px; font-family: inherit;
+  width: 100px; min-width: 52px; outline: none; padding: 1px 0;
+}
+.tm-sub-edit:focus { color: var(--accent); }
+.chip-edit-pill { color: var(--accent) !important; border-color: color-mix(in srgb, var(--accent) 35%, transparent) !important; }
 .sub-tag-pill button { background: transparent; border: none; color: var(--text-2); cursor: pointer; font-size: 14px; padding: 0; }
 
 .seg-row { display: flex; gap: 6px; }
@@ -1175,7 +1182,7 @@ button, .chip, .nav-btn, .list-card, .steam-card, .flat-item-card, .seg-btn {
   content-visibility: auto;
   contain-intrinsic-size: 0 98px;
 }
-.floating-nav, .detail-dock {
+.floating-nav {
   transform: translateZ(0);
 }
 body.tab-hidden .orb,
