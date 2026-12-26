@@ -1,4 +1,4 @@
-/* Хотелки Pro — встроенный умный помощник (100% локально + опционально Gemini API) */
+/* Банто — встроенный умный помощник (100% локально + опционально Gemini API) */
 
 function agentSavedTotalKzt(state) {
   const sm = state.settings.savedMoney || {};
@@ -104,9 +104,160 @@ function agentStatusBannerText(state) {
   };
 }
 
+function parseDraftItemFromText(rawText, state) {
+  let text = String(rawText || '').trim();
+  const urlMatch = text.match(/https?:\/\/[^\s"'<>]+/i);
+  const url = urlMatch ? urlMatch[0] : '';
+  if (url) text = text.replace(url, ' ').trim();
+
+  // Strip command prefixes like "создай карточку", "добавь товар", "помоги с карточкой"
+  const cleanCmd = text.replace(/^(создай|сделай|добавь|собери|помоги\s+(с|создать))\s+(новую\s+)?(карточку|товар|позицию|сет|заметку)[:\s,-]*/i, '').trim();
+  if (cleanCmd) text = cleanCmd;
+
+  // Detect currency & price
+  let price = 0;
+  let currency = '₸';
+  const patterns = [
+    { cur: '¥', re: /(\d+(?:[ \u00a0.,]\d+)?)\s*(?:¥|юаней|юаня|юань|юанем|юан|cny|rmb)/i },
+    { cur: '¥', re: /¥\s*(\d+(?:[ \u00a0.,]\d+)?)/i },
+    { cur: '$', re: /(\d+(?:[ \u00a0.,]\d+)?)\s*(?:\$|долларов|доллара|доллар|долл|usd)/i },
+    { cur: '$', re: /\$\s*(\d+(?:[ \u00a0.,]\d+)?)/i },
+    { cur: '₽', re: /(\d+(?:[ \u00a0.,]\d+)?)\s*(?:₽|рублей|рубля|рубль|руб|rub)/i },
+    { cur: '₸', re: /(\d+(?:[ \u00a0.,]\d+)?)\s*(?:тыс\.?|к|k)(?=\s|$|,|\.)/i, mult: 1000 },
+    { cur: '₸', re: /(\d[\d \u00a0]{1,9})\s*(?:₸|тенге|тг|kzt)/i }
+  ];
+  for (const p of patterns) {
+    const m = text.match(p.re);
+    if (m) {
+      const rawNum = m[1].replace(/[ \u00a0]/g, '').replace(',', '.');
+      const val = Number(rawNum);
+      if (val > 0) {
+        price = Math.round(val * (p.mult || 1));
+        currency = p.cur;
+        text = text.replace(m[0], ' ');
+        break;
+      }
+    }
+  }
+
+  // Priority detection
+  let priority = 'medium';
+  if (/срочно|важно|горящ|приоритет\s*выс/i.test(text)) {
+    priority = 'high';
+    text = text.replace(/срочно|важно|горящ\w*/ig, ' ');
+  } else if (/потом|не\s+срочно|низкий/i.test(text)) {
+    priority = 'low';
+    text = text.replace(/не\s+срочно|потом/ig, ' ');
+  }
+
+  // Combo detection
+  const isCombo = /\+|сет\b|набор|комбо|пара\b|дуэт|бокс/i.test(text);
+
+  // Series detection (check existing series first, then known anime/franchise names)
+  let series = '';
+  const knownSeries = Array.from(new Set(
+    (state.lists || []).flatMap((l) => (l.items || []).map((i) => (i.series || '').trim()).filter(Boolean))
+  ));
+  const extraFranchises = ['Gundam: IBO', 'Gundam', 'Overlord', 'Knights & Magic', 'Evangelion', 'Naruto', 'One Piece', 'Jujutsu Kaisen', 'Chainsaw Man', 'Bleach', 'Star Wars'];
+  for (const s of [...knownSeries, ...extraFranchises]) {
+    if (s.length >= 3 && text.toLowerCase().includes(s.toLowerCase())) {
+      series = s;
+      break;
+    }
+  }
+  if (!series && /barbatos|барбат|bael|баэл|ibo|iron[- ]blooded/i.test(text)) series = 'Gundam: IBO';
+
+  // Remove matched series name from title so it stays crisp
+  if (series) {
+    const escaped = series.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const stripped = text.replace(new RegExp(escaped, 'ig'), ' ').replace(/\s+/g, ' ').trim();
+    if (stripped.length >= 2) text = stripped;
+  }
+
+  // Target list guess
+  let listId = state.lists[0]?.id || '';
+  const lowerAll = (rawText || '').toLowerCase();
+  const findList = (re) => (state.lists || []).find((l) => re.test((l.title || '').toLowerCase()));
+  if (/gundam|гандам|mecha|меха|barbatos|bael|икаруг|ikaruga|mg|hg|rg|fm\b/.test(lowerAll)) {
+    listId = (findList(/gundam|mecha|меха/) || state.lists[0])?.id || listId;
+  } else if (/краск|маркер|кисть|нож|инструмент|кусач/.test(lowerAll)) {
+    listId = (findList(/инструмент/) || state.lists[0])?.id || listId;
+  } else if (/сет|бокс|акрил|полк|сочетан/.test(lowerAll)) {
+    listId = (findList(/сочетан|комбо/) || state.lists[0])?.id || listId;
+  }
+
+  const title = text.replace(/\s+/g, ' ').replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, '').slice(0, 80) || 'Новый товар';
+  const noteParts = [];
+  if (url) noteParts.push(`Источник: ${detectStore(url).label}`);
+  return {
+    title,
+    series,
+    price,
+    currency,
+    priority,
+    isCombo,
+    listId,
+    note: noteParts.join(' · '),
+    links: url ? [{ id: uid('lnk'), label: title.slice(0, 28), url }] : [{ id: uid('lnk'), label: '', url: '' }]
+  };
+}
+
+function buildCardDraftReply(state, rawText) {
+  const rates = state.settings.ratesToKzt || DEFAULT_RATES_TO_KZT;
+  const draft = parseDraftItemFromText(rawText, state);
+  const targetList = (state.lists || []).find((l) => l.id === draft.listId) || state.lists[0];
+  const prioLbl = draft.priority === 'high' ? 'Важно' : draft.priority === 'low' ? 'Потом' : 'Обычно';
+  const kzt = draft.price > 0 ? toBaseKzt(draft.price, draft.currency, rates) : 0;
+  const storeLbl = draft.links?.[0]?.url ? detectStore(draft.links[0].url).label : '';
+
+  return {
+    title: 'Черновик карточки готов',
+    html: `<div class="draft-preview">
+      <div><b>${esc(draft.title)}</b>${draft.isCombo ? ' · <span class="draft-chip">Сет</span>' : ''}</div>
+      <div class="draft-row">
+        ${draft.price > 0 ? `<span>Цена: <b>${formatMoney(draft.price, draft.currency)}</b>${draft.currency !== '₸' ? ` (≈ ${formatMoney(kzt, '₸')})` : ''}</span>` : '<span>Цена не указана</span>'}
+      </div>
+      <div class="draft-row">
+        <span>Список: <b>${esc(targetList?.title || '—')}</b></span>
+        <span>· Приоритет: <b>${prioLbl}</b></span>
+      </div>
+      ${draft.series ? `<div class="draft-row">Серия: <b>${esc(draft.series)}</b></div>` : ''}
+      ${storeLbl ? `<div class="draft-row">Магазин: <b>${esc(storeLbl)}</b></div>` : ''}
+    </div>
+    <p style="font-size:12px;color:var(--text-2);margin-top:6px">Нажми кнопку ниже — форма откроется заполненной, останется добавить скрин или коллаж и сохранить.</p>`,
+    actions: [
+      { label: 'Открыть готовую карточку', action: 'open_item_draft', draft },
+      { label: 'Ещё черновик', query: 'create_card' }
+    ]
+  };
+}
+
+function buildCardHelperGuide() {
+  return {
+    title: 'Помощник создания карточки',
+    html: `<p>Вставь сюда <b>ссылку</b> или опиши товар одной строкой — я разберу название, цену, валюту, серию, приоритет и нужный список:</p>
+      <p style="font-size:12.5px;color:var(--text-2);margin-top:6px">Пример: <i>«Barbatos Lupus FM 240 юаней Gundam: IBO срочно https://...»</i></p>`,
+    actions: [
+      { label: 'Пример: Gundam 240¥', query: 'Barbatos Lupus FM 240 юаней Gundam: IBO срочно' },
+      { label: 'Пример: SSD + корпус 150к', query: 'Сет M.2 SSD + корпус 40Gbps 150к' },
+      { label: 'Пустая форма', action: 'open_item_draft', draft: { title: '', series: '', price: 0, currency: '₸', priority: 'medium', isCombo: false, listId: '', note: '', links: [{ id: uid('lnk'), label: '', url: '' }] } }
+    ]
+  };
+}
+
 function buildLocalAgentReply(state, rawQuery) {
   const q = String(rawQuery || '').toLowerCase().trim();
   const rates = state.settings.ratesToKzt || DEFAULT_RATES_TO_KZT;
+  const rawStr = String(rawQuery || '');
+  if (q === 'create_card' || /^(помоги|помочь)\s+(с|создать)\s+карточк/i.test(q)) {
+    return buildCardHelperGuide();
+  }
+  const hasUrl = /https?:\/\//i.test(rawStr);
+  const looksLikeCardReq = /карточк|добавь\s+товар|создай\s+(товар|позицию|сет)|собери\s+карточк/i.test(q);
+  const looksLikeProductLine = hasUrl || (/\d+\s*(¥|юан|cny|\$|долл|₽|руб|₸|тг|к|k|тыс)/i.test(q) && !/сколько|купить|бюджет|взять на|хватит|лимит/i.test(q));
+  if (looksLikeCardReq || looksLikeProductLine) {
+    return buildCardDraftReply(state, rawStr);
+  }
   const moneyMatch = q.match(/(\d[\d\s.,]*)\s*(к|k|тыс)?/);
 
   // Explicit budget check e.g. "что купить на 150к?"
@@ -225,7 +376,8 @@ async function askGeminiWithContext(state, userText) {
     title: x.item.title, series: x.item.series, price: x.item.price, cur: x.item.currency,
     approxKzt: Math.round(x.kzt), type: x.type.name, priority: x.item.priority, status: x.item.status
   }));
-  const sys = `Ты — встроенный компактный помощник приложения "Хотелки Pro". Отвечай кратко по-русски. Вот текущий список непокупленных товаров пользователя (JSON): ${JSON.stringify(items)}. Отложено: ${Math.round(agentSavedTotalKzt(state))} KZT.`;
+  const listNames = (state.lists || []).map((l) => `${l.id}:${l.title}`).join(', ');
+  const sys = `Ты — встроенный компактный помощник приложения "Банто". Отвечай кратко по-русски. Если пользователь присылает товар, ссылку или просит создать карточку товара — отвечай кратко, предлагая заполненные поля. Доступные списки: ${listNames}. Некупленные товары: ${JSON.stringify(items)}. Отложено: ${Math.round(agentSavedTotalKzt(state))} KZT.`;
   const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -237,9 +389,11 @@ async function askGeminiWithContext(state, userText) {
   const data = await resp.json();
   const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   if (!txt) return null;
+  const isDraft = /https?:\/\//i.test(userText || '') || /карточк|добавь|создай/i.test(userText || '');
+  const actions = isDraft ? [{ label: 'Открыть готовую карточку', action: 'open_item_draft', draft: parseDraftItemFromText(userText, state) }] : [];
   return {
     title: 'Агент (Gemini)',
     html: `<p style="white-space:pre-wrap">${esc(txt)}</p>`,
-    actions: []
+    actions
   };
 }
