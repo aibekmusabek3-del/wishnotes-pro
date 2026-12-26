@@ -53,11 +53,12 @@ function applyAppearance() {
   const s = state.settings;
   document.body.dataset.theme = s.theme || 'aurora';
   document.body.dataset.template = s.cardTemplate || 'glass';
+  document.body.dataset.surface = s.bgSurface || 'smooth';
   document.body.classList.toggle('low-fx', !!s.lowFx);
   const blurPx = Number(s.blurPx ?? 22);
   const alpha = Number(s.glassAlpha ?? 0.065);
-  document.documentElement.style.setProperty('--blur', `blur(${blurPx}px) saturate(165%)`);
-  document.documentElement.style.setProperty('--glass-bg', `rgba(255, 255, 255, ${alpha})`);
+  document.documentElement.style.setProperty('--blur', `blur(${blurPx}px) saturate(130%)`);
+  document.documentElement.style.setProperty('--glass-bg', `rgba(148, 163, 184, ${alpha})`);
 
   // Custom theme override (imported .json theme pack!)
   const custom = (state.customThemes || []).find((ct) => ct.id === s.theme);
@@ -1151,6 +1152,12 @@ function openSettingsModal() {
         </div>
       </div>
       <div class="field">
+        <label>Поверхность фона (матовая, без точек)</label>
+        <div class="seg-row" id="set-surf-seg">
+          ${[['smooth','Чистая'],['waves','Волны'],['silk','Шёлк'],['ribs','Рельеф']].map(([k,l]) => `<button class="seg-btn ${(s.bgSurface||'smooth')===k?'active':''}" data-surf="${k}">${l}</button>`).join('')}
+        </div>
+      </div>
+      <div class="field">
         <label>Встроенные темы</label>
         <div class="sub-tags" id="set-theme-seg">
           ${[['aurora','Aurora'],['cyber','Cyber'],['sunset','Sunset'],['tokyo','Tokyo'],['emerald','Emerald'],['stealth','OLED']].map(([k,l]) => `<button class="custom-theme-pill ${(s.theme||'aurora')===k?'active':''}" data-th="${k}">${l}</button>`).join('')}
@@ -1241,6 +1248,11 @@ function openSettingsModal() {
     s.cardTemplate = b.dataset.tpl; applyAppearance(); await persist();
     $('#set-tpl-seg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
     showToast('Шаблон обновлён');
+  }));
+  $('#set-surf-seg').querySelectorAll('button').forEach((b) => b.addEventListener('click', async () => {
+    s.bgSurface = b.dataset.surf; applyAppearance(); await persist();
+    $('#set-surf-seg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+    showToast('Поверхность фона обновлена');
   }));
   $('#set-theme-seg').querySelectorAll('[data-th]').forEach((b) => b.addEventListener('click', async (e) => {
     if (e.target.dataset.delCt) return;
