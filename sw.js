@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wishnotes-pro-v5';
+const CACHE_NAME = 'wishnotes-pro-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './agent.js',
   './collage.js',
   './steam.js',
+  './importer.js',
   './app.js',
   './manifest.webmanifest',
   './icon.svg',
