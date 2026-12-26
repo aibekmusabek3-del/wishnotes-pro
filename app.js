@@ -1,4 +1,4 @@
-/* Банто — главный контроллер, полупрозрачный UI, свайпы, Steam, Агент и настройки */
+/* Banto — главный контроллер, полупрозрачный UI, свайпы, Steam, Агент и настройки */
 let state = null;
 let currentTab = 'home';
 let activeTypeId = 'all';
@@ -232,17 +232,27 @@ function renderHome() {
     };
   }
 
-  const totalItems = state.lists.reduce((a, l) => a + l.items.length, 0);
-  const totalKzt = agentCollectUnbought(state).reduce((s, x) => s + x.kzt, 0);
-  $('#home-subtitle').textContent = `${state.lists.length} списков · ${totalItems} поз. · ≈ ${formatMoney(totalKzt, '₸')}`;
+  const vaultOn = state.settings.enableVault !== false;
+  const archivedLists = state.lists.filter((l) => l.archived);
+  const visibleLists = vaultOn ? state.lists.filter((l) => !l.archived) : state.lists;
 
-  const filtered = state.lists.filter(listMatchesFilter).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  const totalItems = visibleLists.reduce((a, l) => a + l.items.length, 0);
+  const totalKzt = agentCollectUnbought(state).reduce((s, x) => s + x.kzt, 0);
+  $('#home-subtitle').textContent = `${visibleLists.length} списков · ${totalItems} поз. · ≈ ${formatMoney(totalKzt, '₸')}`;
+
+  const filtered = visibleLists.filter(listMatchesFilter).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   const pinned = filtered.filter((l) => l.pinned);
   const regular = filtered.filter((l) => !l.pinned);
   const container = $('#lists-container');
 
+  let vaultHtml = '';
+  if (vaultOn && archivedLists.length) {
+    vaultHtml = `<button type="button" class="menu-item glass" id="btn-home-vault" style="margin-top:12px"><span>Banto Vault · в архиве: ${archivedLists.length}</span><span>›</span></button>`;
+  }
+
   if (!filtered.length) {
-    container.innerHTML = `<div class="empty-state"><h3>Пока пусто</h3><p>Нажми кнопку «+» справа внизу, чтобы создать первую подборку.</p></div>`;
+    container.innerHTML = `<div class="empty-state"><h3>Пока пусто</h3><p>Нажми кнопку «+» справа внизу, чтобы создать первую подборку.</p></div>${vaultHtml}`;
+    $('#btn-home-vault')?.addEventListener('click', openVaultModal);
     return;
   }
   let html = '';
@@ -254,8 +264,9 @@ function renderHome() {
     if (pinned.length) html += `<div class="section-label"><span>Остальные</span><span>${regular.length}</span></div>`;
     html += `<div class="list-group glass">${regular.map(renderListCard).join('')}</div>`;
   }
-  container.innerHTML = html;
+  container.innerHTML = html + vaultHtml;
   container.querySelectorAll('.list-card').forEach((card) => card.addEventListener('click', () => openList(card.dataset.listId)));
+  $('#btn-home-vault')?.addEventListener('click', openVaultModal);
 }
 
 function renderPhotoBlock(photos, title) {
@@ -788,6 +799,7 @@ function openListSettingsModal(list) {
       <button class="menu-item" id="ls-collage"><span>Склеить / отзеркалить фото (коллаж)</span><span>›</span></button>
       <button class="menu-item" id="ls-sort-price">Сортировать по цене (в ₸) ↓</button>
       <button class="menu-item" id="ls-share-txt">Скопировать список текстом</button>
+      ${state.settings.enableVault !== false ? `<button class="menu-item" id="ls-archive"><span>${list.archived ? 'Восстановить из Banto Vault' : 'В архив (Banto Vault)'}</span><span>${list.archived ? '↺' : '›'}</span></button>` : ''}
       <button class="menu-item danger" id="ls-delete">Удалить список</button>
     </div>
   `);
@@ -837,6 +849,14 @@ function openListSettingsModal(list) {
     const txt = `${list.title}\n` + list.items.map((i, idx) => `${idx + 1}. ${i.title}${i.price ? ` — ${formatMoney(i.price, i.currency)}` : ''}${(i.links || []).map((l) => l.url ? `\n   ${l.url}` : '').join('')}`).join('\n');
     try { await navigator.clipboard.writeText(txt); showToast('Список скопирован'); } catch { showToast('Ошибка копирования'); }
     closeModal();
+  });
+  $('#ls-archive')?.addEventListener('click', async () => {
+    list.archived = !list.archived;
+    list.updatedAt = Date.now();
+    await persist(); closeModal();
+    if (list.archived) closeList();
+    else { renderListDetail(); renderHome(); }
+    showToast(list.archived ? 'Перенесено в Banto Vault' : 'Восстановлено из архива');
   });
   $('#ls-delete').addEventListener('click', async () => {
     if (!confirm(`Удалить «${list.title}»?`)) return;
@@ -1091,14 +1111,47 @@ function openSavedMoneyModal() {
 
 /* ==================== ОБШИРНЫЕ НАСТРОЙКИ ==================== */
 
+function openVaultModal() {
+  const archived = (state.lists || []).filter((l) => l.archived).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  openModal(`
+    <h2 class="sheet-title">Banto Vault (архив)</h2>
+    <p class="budget-sub" style="margin:-8px 0 12px">Завершённые и скрытые списки. Можно открыть, восстановить на главный экран или удалить.</p>
+    ${archived.length ? `<div class="menu-list">
+      ${archived.map((l) => `<div class="type-row" style="margin-bottom:0">
+        <div class="type-row-head" style="margin-bottom:6px">
+          <b>${esc(l.title || 'Без названия')}</b>
+          <span class="budget-sub">${l.items.length} поз. · ${formatDateShort(l.updatedAt)}</span>
+        </div>
+        <div class="btn-row" style="margin-top:4px">
+          <button type="button" class="btn btn-secondary" style="height:36px;font-size:12.5px" data-v-open="${esc(l.id)}">Открыть</button>
+          <button type="button" class="btn btn-primary" style="height:36px;font-size:12.5px" data-v-restore="${esc(l.id)}">Восстановить</button>
+        </div>
+      </div>`).join('')}
+    </div>` : `<div class="empty-state" style="padding:26px 12px"><p>В архиве пока пусто. Открой меню списка (⋮) → «В архив (Banto Vault)».</p></div>`}
+    <div class="btn-row"><button type="button" class="btn btn-secondary" id="vault-close">Закрыть</button></div>
+  `);
+  $('#vault-close').addEventListener('click', closeModal);
+  $('#modal-content').querySelectorAll('[data-v-open]').forEach((b) => b.addEventListener('click', () => {
+    closeModal(); openList(b.dataset.vOpen);
+  }));
+  $('#modal-content').querySelectorAll('[data-v-restore]').forEach((b) => b.addEventListener('click', async () => {
+    const l = getList(b.dataset.vRestore);
+    if (!l) return;
+    l.archived = false; l.updatedAt = Date.now();
+    await persist(); renderHome(); openVaultModal(); showToast('Список восстановлен');
+  }));
+}
+
 function openSettingsModal() {
   const s = state.settings;
   const agentEnabled = s.enableAgent !== false;
+  const vaultEnabled = s.enableVault !== false;
+  const vaultCount = (state.lists || []).filter((l) => l.archived).length;
   const st = dbSizeEstimate();
   const lastBak = s.lastBackupAt ? formatDateShort(s.lastBackupAt) : 'ещё не было';
 
   openModal(`
-    <h2 class="sheet-title">Настройки «Банто»</h2>
+    <h2 class="sheet-title">Настройки Banto</h2>
 
     <div class="settings-card">
       <div class="settings-group-title">Тема и стекло</div>
@@ -1184,7 +1237,11 @@ function openSettingsModal() {
     </div>
 
     <div class="settings-card">
-      <div class="settings-group-title">Данные, бэкап и синхронизация</div>
+      <div class="settings-group-title">Данные, архив и бэкап</div>
+      <div class="toggle-row" style="padding-top:2px;margin-bottom:8px">
+        <div class="toggle-meta"><b>Banto Vault (архив)</b><span>Скрывает завершённые списки в архив с восстановлением</span></div>
+        <button class="switch ${vaultEnabled ? 'on' : ''}" id="set-enable-vault" aria-label="Включить или отключить Banto Vault"></button>
+      </div>
       <div class="stat-grid">
         <div class="stat-box"><b>${st.itemsCount}</b><span>товаров</span></div>
         <div class="stat-box"><b>${st.photosCount}</b><span>скринов</span></div>
@@ -1192,6 +1249,7 @@ function openSettingsModal() {
       </div>
       <div class="budget-sub" style="margin-bottom:10px">Последний бэкап: <b>${lastBak}</b> · импорт совместим с обычными «Хотелками».</div>
       <div class="menu-list">
+        <button class="menu-item ${vaultEnabled ? '' : 'hidden'}" id="set-open-vault"><span>Открыть Banto Vault (${vaultCount})</span><span>›</span></button>
         <button class="menu-item" id="set-import-notes"><span>Скрины заметок → карточки (AI / текст)</span><span>›</span></button>
         <button class="menu-item" id="set-export"><span>Экспорт базы (JSON + скрины)</span><span>↓</span></button>
         <button class="menu-item" id="set-share-bak"><span>Поделиться бэкапом (Telegram / Диск)</span><span>↗</span></button>
@@ -1295,6 +1353,15 @@ function openSettingsModal() {
   $('#set-clear-chat').addEventListener('click', async () => {
     state.chatHistory = []; await persist(); if (currentTab === 'agent') renderAgentFeed(); showToast('Чат очищен');
   });
+  $('#set-enable-vault').addEventListener('click', async (e) => {
+    const enabled = s.enableVault === false ? true : false;
+    s.enableVault = enabled;
+    e.currentTarget.classList.toggle('on', enabled);
+    $('#set-open-vault')?.classList.toggle('hidden', !enabled);
+    await persist(); renderHome();
+    showToast(enabled ? 'Banto Vault включён' : 'Banto Vault выключен — все списки видны');
+  });
+  $('#set-open-vault').addEventListener('click', openVaultModal);
   $('#set-import-notes').addEventListener('click', () => openNotesImporterModal('shots'));
   $('#set-export').addEventListener('click', async () => {
     s.lastBackupAt = Date.now(); await persist(); downloadJsonBackup(state); showToast('Бэкап скачан');
@@ -1303,7 +1370,7 @@ function openSettingsModal() {
     try {
       const file = new File([JSON.stringify(state)], `banto-backup.json`, { type: 'application/json' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ title: 'Бэкап Банто', files: [file] });
+        await navigator.share({ title: 'Бэкап Banto', files: [file] });
         s.lastBackupAt = Date.now(); await persist();
       } else {
         downloadJsonBackup(state); showToast('Скачано (Share недоступен)');
@@ -1312,7 +1379,7 @@ function openSettingsModal() {
   });
   $('#set-import').addEventListener('click', () => { closeModal(); $('#input-import-json').click(); });
   $('#set-reset').addEventListener('click', async () => {
-    if (!confirm('Удалить все списки и товары в «Банто»?')) return;
+    if (!confirm('Удалить все списки и товары в Banto?')) return;
     state = { ...getDefaultState(), lists: [], chatHistory: [] };
     await persist(); closeModal(); renderAll(); showToast('База очищена');
   });
@@ -1454,6 +1521,10 @@ async function init() {
   renderBudget();
   syncPagerPosition(true);
   initSwipeNavigation();
+  // Battery saver for OnePlus 13: pause background orb animations when tab is hidden
+  document.addEventListener('visibilitychange', () => {
+    document.body.classList.toggle('tab-hidden', document.hidden);
+  });
   handleIncomingShare();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
