@@ -1,4 +1,4 @@
-/* Хотелки Pro — Студия коллажей: склейка, расстановка порознь и зеркалирование (100% оффлайн Canvas) */
+/* Банто — Студия коллажей: склейка, расстановка порознь и зеркалирование (100% оффлайн Canvas) */
 let collageState = null;
 
 function makeDemoMechaDataUrl(title, sub, color1, color2, facingRight = true) {
@@ -236,7 +236,7 @@ function renderCollageSlotsBar() {
     ? `<button type="button" class="cs-slot-add" id="cs-add-file">+ Фото</button>`
     : '';
   const demoBtn = st.slots.length === 0
-    ? `<button type="button" class="cs-slot-add" id="cs-add-demo">✦ Демо</button>`
+    ? `<button type="button" class="cs-slot-add" id="cs-add-demo">Демо</button>`
     : '';
   bar.innerHTML = chips + addBtn + demoBtn;
 
@@ -260,7 +260,7 @@ function renderCollageSlotsBar() {
 
   const sel = st.slots[st.selected];
   if (!sel) {
-    panel.innerHTML = `<div class="budget-sub" style="text-align:center;padding:6px 0">Добавь 2–4 скриншота с телефона, из списков или нажми <b>«✦ Демо»</b>.</div>`;
+    panel.innerHTML = `<div class="budget-sub" style="text-align:center;padding:6px 0">Добавь 2–4 скриншота с телефона, из списков или нажми <b>«Демо»</b>.</div>`;
     return;
   }
 
@@ -477,7 +477,7 @@ async function openCollageStudio({ initialPhotos = [], onSave = null, title = '�
     if (!dr.classList.contains('hidden')) { dr.classList.add('hidden'); return; }
     const photos = collectAllListPhotos();
     if (!photos.length) {
-      dr.innerHTML = `<div class="budget-sub">В списках пока нет загруженных фото — нажми <b>«+ Фото»</b> или <b>«✦ Демо»</b>.</div>`;
+      dr.innerHTML = `<div class="budget-sub">В списках пока нет загруженных фото — нажми <b>«+ Фото»</b> или <b>«Демо»</b>.</div>`;
     } else {
       dr.innerHTML = `<div class="cs-picker-grid">${photos.map((p, i) => `<button type="button" class="cs-pick-thumb" data-pi="${i}" title="${esc(p.label)}"><img src="${p.src}" alt=""/></button>`).join('')}</div>`;
       dr.querySelectorAll('[data-pi]').forEach((b) => b.addEventListener('click', async () => {
