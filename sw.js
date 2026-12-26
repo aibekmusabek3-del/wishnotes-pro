@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wishnotes-pro-v10';
+const CACHE_NAME = 'wishnotes-pro-v11';
 const ASSETS = [
   './',
   './index.html',
