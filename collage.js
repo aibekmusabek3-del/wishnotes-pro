@@ -1,4 +1,4 @@
-/* Банто — Студия коллажей: склейка, расстановка порознь и зеркалирование (100% оффлайн Canvas) */
+/* Banto — Студия коллажей: склейка, расстановка порознь и зеркалирование (100% оффлайн Canvas) */
 let collageState = null;
 
 function makeDemoMechaDataUrl(title, sub, color1, color2, facingRight = true) {
