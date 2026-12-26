@@ -1,0 +1,13 @@
+{
+  "id": "mecha_crimson",
+  "name": "Mecha Crimson",
+  "bg": "radial-gradient(circle at 20% 15%, #2b0f18 0%, #0b070e 58%, #050307 100%)",
+  "orb1": "#ef4444",
+  "orb2": "#f59e0b",
+  "orb3": "#a855f7",
+  "accent": "#fb7185",
+  "accentGrad": "linear-gradient(135deg, #fb7185 0%, #ef4444 50%, #f59e0b 100%)",
+  "blurPx": 24,
+  "glassAlpha": 0.07,
+  "cardTemplate": "bento"
+}
